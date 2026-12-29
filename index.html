@@ -1,0 +1,2460 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>六罐子財務儀表板</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg-main: #F6F2EB;
+      --bg-subtle: #EFE9DF;
+      --bg-card: #FFFDF9;
+      --border-warm: #DDD3C5;
+      --text-main: #2C221E;
+      --text-muted: #6E5D53;
+      --accent-primary: #8C5A3C;
+      --accent-secondary: #B07D56;
+    }
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      font-family: 'Inter', 'Noto Sans TC', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #EFE9DF;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBBBA8;
+      border-radius: 9999px;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(16px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .toast-anim {
+      animation: slideUp 0.22s ease-out forwards;
+    }
+    input[type="range"] {
+      accent-color: #8C5A3C;
+    }
+    .warm-card {
+      background-color: #FFFDF9;
+      border: 1px solid #DDD3C5;
+      box-shadow: 0 4px 18px -6px rgba(68, 48, 34, 0.06);
+    }
+    .warm-inset {
+      background-color: #F6F2EB;
+      border: 1px solid #E5DDD0;
+    }
+    .warm-input {
+      background-color: #FFFDF9;
+      border: 1px solid #D5C8B8;
+      color: #2C221E;
+    }
+    .warm-input:focus {
+      outline: none;
+      border-color: #8C5A3C;
+      box-shadow: 0 0 0 2px rgba(140, 90, 60, 0.14);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 bg-[#F6F2EB]/92 backdrop-blur-md border-b border-[#DDD3C5]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 gap-3">
+        <!-- 左側：漢堡選單 + Logo + 目前頁面與月份 -->
+        <div class="flex items-center gap-3 min-w-0">
+          <button type="button" onclick="toggleDrawer()" aria-label="開啟選單"
+            class="w-10 h-10 rounded-xl bg-[#FFFDF9] hover:bg-[#EFE9DF] text-[#5C4B41] border border-[#DDD3C5] flex items-center justify-center transition shrink-0">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#8C5A3C] to-[#B07D56] flex items-center justify-center shadow-sm shrink-0">
+            <i data-lucide="wallet" class="w-5 h-5 text-[#FFFDF9]"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-lg font-bold tracking-tight text-[#2C221E] truncate" id="header-page-title">總覽與六罐子</h1>
+              <span id="header-month-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#EFE9DF] text-[#8C5A3C] border border-[#DDD3C5] tabular-nums">2026-12</span>
+            </div>
+            <p class="text-[11px] text-[#6E5D53] truncate" id="header-subtitle">先滿足生活罐，有餘錢再分配其他五罐 • NT$</p>
+          </div>
+        </div>
+
+        <!-- 右側工具按鈕 -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button type="button" onclick="exportJSON()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-lg bg-[#FFFDF9] hover:bg-[#EFE9DF] text-[#5C4B41] hover:text-[#2C221E] border border-[#DDD3C5] transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">匯出 JSON</span>
+          </button>
+          <button type="button" onclick="document.getElementById('import-file').click()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-lg bg-[#FFFDF9] hover:bg-[#EFE9DF] text-[#5C4B41] hover:text-[#2C221E] border border-[#DDD3C5] transition">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">匯入 JSON</span>
+          </button>
+          <input id="import-file" type="file" accept="application/json" class="hidden" onchange="importJSON(event)" />
+          <button type="button" onclick="openConfirmModal('重置預設資料', '確定要將所有設定、中項目與記帳紀錄重置為預設值嗎？此操作無法復原。', resetToDefault)" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-lg bg-[#FFFDF9] hover:bg-rose-50 text-[#6E5D53] hover:text-rose-700 border border-[#DDD3C5] hover:border-rose-300 transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">重置預設</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 側邊漢堡選單 Drawer -->
+  <div id="drawer-backdrop" onclick="closeDrawer()" class="fixed inset-0 z-40 hidden bg-[#2C221E]/35 backdrop-blur-xs transition-opacity"></div>
+  <aside id="nav-drawer" class="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-[#FFFDF9] border-r border-[#DDD3C5] shadow-2xl transform -translate-x-full transition-transform duration-200 ease-out flex flex-col">
+    <div class="h-16 px-4 flex items-center justify-between border-b border-[#E5DDD0] bg-[#F6F2EB]">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-[#8C5A3C] to-[#B07D56] flex items-center justify-center">
+          <i data-lucide="wallet" class="w-4 h-4 text-[#FFFDF9]"></i>
+        </div>
+        <div>
+          <div class="text-sm font-bold text-[#2C221E]">六罐子財務選單</div>
+          <div class="text-[10px] text-[#6E5D53]" id="drawer-current-month">目前週期：2026-12</div>
+        </div>
+      </div>
+      <button type="button" onclick="closeDrawer()" class="p-1.5 rounded-lg text-[#6E5D53] hover:text-[#2C221E] hover:bg-[#EFE9DF] transition">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <nav class="flex-1 overflow-y-auto p-3 space-y-1.5" id="nav-tabs">
+      <button type="button" data-tab="overview" onclick="switchTab('overview'); closeDrawer();" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+        <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i><span>總覽與六罐子</span>
+      </button>
+      <button type="button" data-tab="periodic" onclick="switchTab('periodic'); closeDrawer();" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+        <i data-lucide="calendar-clock" class="w-4 h-4 shrink-0"></i><span>週期性攤提</span>
+      </button>
+      <button type="button" data-tab="envelopes" onclick="switchTab('envelopes'); closeDrawer();" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+        <i data-lucide="mail-open" class="w-4 h-4 shrink-0"></i><span>每週信封袋</span>
+      </button>
+      <button type="button" data-tab="dreams" onclick="switchTab('dreams'); closeDrawer();" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+        <i data-lucide="sparkles" class="w-4 h-4 shrink-0"></i><span>夢想存錢計畫</span>
+      </button>
+
+      <!-- 可展開的歷史紀錄月份清單 -->
+      <div class="pt-2 mt-2 border-t border-[#E5DDD0]">
+        <button type="button" onclick="toggleHistoryMenu()" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-[#5C4B41] hover:bg-[#EFE9DF] transition">
+          <span class="flex items-center gap-3">
+            <i data-lucide="history" class="w-4 h-4 shrink-0 text-[#8C5A3C]"></i>
+            <span>歷史紀錄</span>
+          </span>
+          <i id="history-menu-chevron" data-lucide="chevron-down" class="w-4 h-4 text-[#6E5D53] transition-transform"></i>
+        </button>
+        <div id="drawer-history-list" class="hidden mt-1 pl-4 pr-1 space-y-1"></div>
+      </div>
+    </nav>
+
+    <div class="p-3 border-t border-[#E5DDD0] bg-[#F6F2EB]/60 text-[11px] text-[#6E5D53]">
+      點擊「歷史紀錄」可展開並檢視過去已結算的月份快照。
+    </div>
+  </aside>
+
+  <!-- 主要內容區 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <section id="tab-overview" class="tab-panel space-y-6"></section>
+    <section id="tab-periodic" class="tab-panel hidden space-y-6"></section>
+    <section id="tab-envelopes" class="tab-panel hidden space-y-6"></section>
+    <section id="tab-dreams" class="tab-panel hidden space-y-6"></section>
+    <section id="tab-history" class="tab-panel hidden space-y-6"></section>
+  </main>
+
+  <!-- Toast 通知容器 -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none"></div>
+
+  <!-- 確認 Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#2C221E]/40 backdrop-blur-xs p-4">
+    <div class="warm-card rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+      <h3 id="modal-title" class="text-base font-bold text-[#2C221E]">確認操作</h3>
+      <p id="modal-message" class="text-xs text-[#6E5D53] leading-relaxed"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeConfirmModal()" class="px-3 py-1.5 rounded-lg warm-inset text-xs font-medium text-[#5C4B41] hover:bg-[#EFE9DF] transition">取消</button>
+        <button id="modal-confirm-btn" type="button" class="px-3.5 py-1.5 rounded-lg bg-[#8C5A3C] hover:bg-[#73482E] text-white text-xs font-semibold transition">確定</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'six_jars_v3_warm_data';
+    const LEGACY_STORAGE_KEY = 'six_jars_v2_data';
+
+    const INCOME_PRESETS = [
+      { label: '財務原則預設 ($38,698)', value: 38698 },
+      { label: '9月實際收入 ($35,694)', value: 35694 },
+      { label: '10月實際收入 ($39,302)', value: 39302 },
+      { label: '11月實際收入 ($48,881)', value: 48881 },
+      { label: '12月實際收入 ($32,799)', value: 32799 },
+      { label: '1月實際收入 ($36,545)', value: 36545 }
+    ];
+
+    const DEFAULT_VAR_CATEGORIES = [
+      { key: 'food', label: '伙食費', badge: 'bg-emerald-50 text-emerald-800 border-emerald-200', icon: 'utensils' },
+      { key: 'medical', label: '醫療', badge: 'bg-rose-50 text-rose-800 border-rose-200', icon: 'heart-pulse' },
+      { key: 'transport', label: '交通', badge: 'bg-sky-50 text-sky-800 border-sky-200', icon: 'car' },
+      { key: 'fitness', label: '健身', badge: 'bg-amber-50 text-amber-800 border-amber-200', icon: 'dumbbell' },
+      { key: 'supplies', label: '生活用品', badge: 'bg-[#EFE9DF] text-[#6E472B] border-[#D5C4B2]', icon: 'package' }
+    ];
+
+    const DREAM_JAR_OPTIONS = [
+      { key: 'j-savings', label: '長期儲蓄罐（大目標 / 安全）', color: '#2E7D5B' },
+      { key: 'j-play', label: '玩樂罐（旅遊 / 享受）', color: '#4A7C9B' },
+      { key: 'j-edu', label: '教育罐（學習 / 生產力工具）', color: '#C07A2B' },
+      { key: 'j-give', label: '捐贈罐（送禮 / 人際）', color: '#B55D79' },
+      { key: 'undecided', label: '暫不決定（先紀錄目標）', color: '#8C5A3C' }
+    ];
+
+    // 常見台灣國定假日（YYYY-MM-DD）
+    const TW_HOLIDAYS = {
+      '2026-01-01': '元旦',
+      '2026-02-15': '小年夜',
+      '2026-02-16': '除夕',
+      '2026-02-17': '春節',
+      '2026-02-18': '初二',
+      '2026-02-19': '初三',
+      '2026-02-20': '初四',
+      '2026-02-27': '228補假',
+      '2026-02-28': '228紀念日',
+      '2026-04-03': '兒童節補假',
+      '2026-04-04': '兒童節',
+      '2026-04-05': '清明節',
+      '2026-04-06': '清明補假',
+      '2026-05-01': '勞動節',
+      '2026-06-19': '端午節',
+      '2026-09-25': '中秋節',
+      '2026-09-28': '教師節',
+      '2026-10-09': '國慶補假',
+      '2026-10-10': '國慶日',
+      '2026-10-25': '光復節',
+      '2026-10-26': '光復節補假',
+      '2026-12-25': '行憲紀念日',
+      '2027-01-01': '元旦',
+      '2027-02-04': '小年夜',
+      '2027-02-05': '除夕',
+      '2027-02-06': '春節',
+      '2027-02-07': '初二',
+      '2027-02-08': '初三',
+      '2027-02-09': '初四',
+      '2027-02-10': '補假',
+      '2027-02-28': '228紀念日',
+      '2027-03-01': '228補假',
+      '2027-04-04': '兒童節',
+      '2027-04-05': '清明節',
+      '2027-04-06': '兒童節補假',
+      '2027-04-30': '勞動節補假',
+      '2027-05-01': '勞動節',
+      '2027-06-09': '端午節',
+      '2027-09-15': '中秋節',
+      '2027-10-10': '國慶日',
+      '2027-10-11': '國慶補假',
+      '2027-12-24': '行憲補假',
+      '2027-12-25': '行憲紀念日'
+    };
+
+    let state = null;
+    let currentTab = 'overview';
+    let selectedHistoryMonth = 'all';
+    let historyMenuOpen = false;
+    let editingEmergency = false;
+    let doughnutChart = null;
+    let periodicBarChart = null;
+    let historyTrendChart = null;
+    let pendingModalAction = null;
+
+    const TAB_META = {
+      overview: { title: '總覽與六罐子', subtitle: '先滿足生活罐，有餘錢再分配其他五罐 • NT$' },
+      periodic: { title: '週期性攤提', subtitle: '訂閱與週期性花費扣款日看板' },
+      envelopes: { title: '每週信封袋', subtitle: '自動換算每週伙食與各獨立月袋應放金額' },
+      dreams: { title: '夢想存錢計畫', subtitle: '追蹤長期目標進度與六罐歸屬' },
+      history: { title: '歷史紀錄', subtitle: '回顧已結算封存的各月份收支與結餘' }
+    };
+
+    function getDefaultData() {
+      return {
+        monthlyIncome: 38698,
+        paymentFilter: 'all',
+        livingJarBalance: { prevBalance: 0, actualSpent: 0 },
+        emergency: { saved: 3000, target: 60000 },
+        fixedExpenses: [
+          { id: 'f-loan', name: '學貸', amount: 3000, payment: 'bank', note: '每月固定扣款', periodicId: 'p-loan' },
+          { id: 'f-tel', name: '電信費用', amount: 1100, payment: 'card', note: '大約 1000 左右', periodicId: 'p-tel' },
+          { id: 'f-kami', name: '咖米(月)', amount: 1780, payment: 'card', note: '保健食品', periodicId: 'p-kami' },
+          { id: 'f-icloud', name: 'iCloud(月)', amount: 30, payment: 'card', note: '雲端空間', periodicId: 'p-icloud' },
+          { id: 'f-yt', name: 'YouTube(月)', amount: 479, payment: 'card', note: '影視娛樂', periodicId: 'p-yt' },
+          { id: 'f-fs', name: 'FatSecret(年/攤提)', amount: 112, payment: 'card', note: '飲食控管（年繳攤提）', periodicId: 'p-fs' },
+          { id: 'f-gn', name: 'GoodNotes(年/攤提)', amount: 27, payment: 'card', note: '筆記軟體（年繳攤提）', periodicId: 'p-gn' }
+        ],
+        varCategoriesMeta: DEFAULT_VAR_CATEGORIES.map(c => ({ ...c })),
+        foodCalculator: {
+          cycleMonth: '2026-12',
+          overrideDays: false,
+          weekdayDays: 21,
+          holidayDays: 10,
+          prices: {
+            wdBreakfast: 80, wdLunch: 120, wdDinner: 100,
+            hdBreakfast: 100, hdLunch: 150, hdDinner: 150
+          }
+        },
+        variableCategories: {
+          food: {
+            collapsed: false,
+            items: [
+              { id: 'v-bf', name: '早餐', amount: 2400, payment: 'cash', note: '以 30 天推估' },
+              { id: 'v-ln', name: '午餐', amount: 3600, payment: 'cash', note: '以 30 天推估' },
+              { id: 'v-dn', name: '晚餐', amount: 2000, payment: 'cash', note: '彈性預留' }
+            ]
+          },
+          medical: {
+            collapsed: false,
+            items: [
+              { id: 'v-tcm', name: '中醫', amount: 760, payment: 'cash', note: '兩週看一次' },
+              { id: 'v-rehab', name: '復健', amount: 0, payment: 'cash', note: '視狀況填寫' }
+            ]
+          },
+          transport: {
+            collapsed: false,
+            items: [
+              { id: 'v-moto', name: '機車油資', amount: 300, payment: 'cash', note: '' },
+              { id: 'v-other-tr', name: '其他交通(汽車/火車/停車)', amount: 1700, payment: 'card', note: '' }
+            ]
+          },
+          fitness: {
+            collapsed: false,
+            items: [
+              { id: 'v-gym', name: '健身房門票', amount: 600, payment: 'cash', note: '全票 50/小時' },
+              { id: 'v-protein', name: '蛋白粉(每2月攤提)', amount: 1350, payment: 'card', note: '2699元/2個月', periodicId: 'p-protein' }
+            ]
+          },
+          supplies: {
+            collapsed: false,
+            items: [
+              { id: 'v-sup', name: '生活用品', amount: 1000, payment: 'card', note: '盥洗與日常用品' },
+              { id: 'v-hair', name: '剪髮', amount: 300, payment: 'cash', note: '' }
+            ]
+          }
+        },
+        otherJars: [
+          { id: 'j-savings', name: '長期儲蓄罐', desc: '緊急備用金、大目標（台銀）', color: '#2E7D5B', amount: 2000, prevBalance: 3000, actualSpent: 0 },
+          { id: 'j-invest', name: '投資罐', desc: '股票投資（玉山）', color: '#8C5A3C', amount: 2000, prevBalance: 0, actualSpent: 0 },
+          { id: 'j-edu', name: '教育罐', desc: '自我學習、職涯精進（LineBank）', color: '#C07A2B', amount: 1500, prevBalance: 0, actualSpent: 0 },
+          { id: 'j-give', name: '捐贈罐', desc: '維持人際關係（LineBank）', color: '#B55D79', amount: 2000, prevBalance: 0, actualSpent: 0 },
+          { id: 'j-play', name: '玩樂罐', desc: '娛樂紓壓（第一銀本帳）', color: '#4A7C9B', amount: 2000, prevBalance: 0, actualSpent: 0 }
+        ],
+        periodic: [
+          { id: 'p-loan', name: '學貸', cycleMonths: 1, amount: 3000, payment: 'bank', category: 'fixed', billingDate: '2026-12-05' },
+          { id: 'p-tel', name: '電信費用', cycleMonths: 1, amount: 1100, payment: 'card', category: 'fixed', billingDate: '2026-12-10' },
+          { id: 'p-kami', name: '咖米(月)', cycleMonths: 1, amount: 1780, payment: 'card', category: 'fixed', billingDate: '2026-12-15' },
+          { id: 'p-icloud', name: 'iCloud(月)', cycleMonths: 1, amount: 30, payment: 'card', category: 'fixed', billingDate: '2026-12-20' },
+          { id: 'p-yt', name: 'YouTube(月)', cycleMonths: 1, amount: 479, payment: 'card', category: 'fixed', billingDate: '2026-12-22' },
+          { id: 'p-fs', name: 'FatSecret(年/攤提)', cycleMonths: 12, amount: 1340, payment: 'card', category: 'fixed', billingDate: '2027-01-10' },
+          { id: 'p-gn', name: 'GoodNotes(年/攤提)', cycleMonths: 12, amount: 320, payment: 'card', category: 'fixed', billingDate: '2027-03-01' },
+          { id: 'p-protein', name: '蛋白粉(每2月攤提)', cycleMonths: 2, amount: 2699, payment: 'card', category: 'variable:fitness', billingDate: '2027-01-15' }
+        ],
+        dreams: [
+          { id: 'd-1', name: '帶姿君出國玩', target: 20000, saved: 0, monthlyPlan: 1200, jarKey: 'j-play', note: '一年半內達成' },
+          { id: 'd-2', name: '送姿君 Apple Watch', target: 13000, saved: 0, monthlyPlan: 1900, jarKey: 'j-give', note: '7個月內達成' }
+        ],
+        history: [],
+        envelopeSettings: { rollover: true }
+      };
+    }
+
+    function getVarCategoriesList() {
+      return (state && state.varCategoriesMeta && state.varCategoriesMeta.length)
+        ? state.varCategoriesMeta
+        : DEFAULT_VAR_CATEGORIES;
+    }
+
+    function calcFoodEstimate() {
+      const auto = getCycleDays(state.foodCalculator.cycleMonth);
+      const weekdays = state.foodCalculator.overrideDays ? Number(state.foodCalculator.weekdayDays || 0) : auto.weekdays;
+      const holidays = state.foodCalculator.overrideDays ? Number(state.foodCalculator.holidayDays || 0) : auto.holidays;
+      const p = state.foodCalculator.prices;
+      const wdBreakfast = weekdays * Number(p.wdBreakfast || 0);
+      const hdBreakfast = holidays * Number(p.hdBreakfast || 0);
+      const wdLunch = weekdays * Number(p.wdLunch || 0);
+      const hdLunch = holidays * Number(p.hdLunch || 0);
+      const wdDinner = weekdays * Number(p.wdDinner || 0);
+      const hdDinner = holidays * Number(p.hdDinner || 0);
+      const breakfast = wdBreakfast + hdBreakfast;
+      const lunch = wdLunch + hdLunch;
+      const dinner = wdDinner + hdDinner;
+      return {
+        ...auto,
+        weekdays,
+        holidays,
+        wdBreakfast, hdBreakfast, breakfast,
+        wdLunch, hdLunch, lunch,
+        wdDinner, hdDinner, dinner,
+        total: breakfast + lunch + dinner
+      };
+    }
+
+    function paymentToggle3HTML(current, onCash, onCard, onBank) {
+      return `
+        <div class="inline-flex rounded-lg border border-[#DDD3C5] bg-[#FFFDF9] p-0.5 text-[10px] font-medium shrink-0">
+          <button type="button" onclick="${onCash}" class="px-1.5 py-0.5 rounded transition ${current === 'cash' ? 'bg-[#2E7D5B] text-white' : 'text-[#6E5D53] hover:text-[#2C221E]'}">現金</button>
+          <button type="button" onclick="${onCard}" class="px-1.5 py-0.5 rounded transition ${current === 'card' ? 'bg-[#4A7C9B] text-white' : 'text-[#6E5D53] hover:text-[#2C221E]'}">信用卡</button>
+          <button type="button" onclick="${onBank}" class="px-1.5 py-0.5 rounded transition ${current === 'bank' ? 'bg-[#B07D56] text-white' : 'text-[#6E5D53] hover:text-[#2C221E]'}">銀行</button>
+        </div>
+      `;
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const def = getDefaultData();
+          state = {
+            ...def,
+            ...parsed,
+            livingJarBalance: { ...def.livingJarBalance, ...(parsed.livingJarBalance || {}) },
+            emergency: { ...def.emergency, ...(parsed.emergency || {}) },
+            varCategoriesMeta: (parsed.varCategoriesMeta && parsed.varCategoriesMeta.length) ? parsed.varCategoriesMeta : def.varCategoriesMeta,
+            foodCalculator: {
+              ...def.foodCalculator,
+              ...(parsed.foodCalculator || {}),
+              prices: { ...def.foodCalculator.prices, ...((parsed.foodCalculator || {}).prices || {}) }
+            },
+            variableCategories: { ...def.variableCategories, ...(parsed.variableCategories || {}) },
+            envelopeSettings: { ...def.envelopeSettings, ...(parsed.envelopeSettings || {}) },
+            dreams: Array.isArray(parsed.dreams) ? parsed.dreams : def.dreams,
+            history: Array.isArray(parsed.history) ? parsed.history : []
+          };
+          // 補齊舊資料可能缺少的欄位
+          state.otherJars = (state.otherJars || def.otherJars).map(j => ({
+            prevBalance: 0,
+            actualSpent: 0,
+            ...j
+          }));
+          state.periodic = (state.periodic || def.periodic).map(p => ({
+            billingDate: p.billingDate || (p.nextMonth ? `${p.nextMonth}-01` : '2026-12-15'),
+            ...p
+          }));
+          return;
+        }
+      } catch (e) {
+        console.warn('讀取 localStorage 失敗，使用預設資料', e);
+      }
+      state = getDefaultData();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('寫入 localStorage 失敗', e);
+      }
+    }
+
+    function fmtNum(n) {
+      return Math.round(Number(n) || 0).toLocaleString('zh-TW');
+    }
+
+    function fmtNT(n) {
+      const v = Math.round(Number(n) || 0);
+      return (v < 0 ? '-NT$ ' : 'NT$ ') + Math.abs(v).toLocaleString('zh-TW');
+    }
+
+    function fmtShort(n) {
+      const v = Math.round(Number(n) || 0);
+      return (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('zh-TW');
+    }
+
+    function uid(prefix = 'id') {
+      return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    }
+
+    function showToast(msg, type = 'success') {
+      const box = document.getElementById('toast-container');
+      if (!box) return;
+      const el = document.createElement('div');
+      const styles = {
+        success: 'bg-[#FFFDF9] border-emerald-300 text-emerald-900',
+        warn: 'bg-[#FFFDF9] border-amber-300 text-amber-900',
+        error: 'bg-[#FFFDF9] border-rose-300 text-rose-900'
+      };
+      const icon = type === 'success' ? 'check-circle-2' : type === 'warn' ? 'alert-triangle' : 'alert-circle';
+      el.className = `toast-anim px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-medium shadow-lg flex items-center gap-2 ${styles[type] || styles.success}`;
+      el.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i><span>${msg}</span>`;
+      box.appendChild(el);
+      if (window.lucide) lucide.createIcons({ nodes: [el] });
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 250);
+      }, 2400);
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-message').textContent = message;
+      pendingModalAction = onConfirm;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('modal-confirm-btn').onclick = () => {
+        const fn = pendingModalAction;
+        closeConfirmModal();
+        if (typeof fn === 'function') fn();
+      };
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      pendingModalAction = null;
+    }
+
+    function resetToDefault() {
+      state = getDefaultData();
+      saveState();
+      renderAll();
+      showToast('已重置為預設資料');
+    }
+
+    function exportJSON() {
+      try {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `six_jars_budget_${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('已匯出 JSON 備份檔');
+      } catch (e) {
+        showToast('匯出失敗', 'error');
+      }
+    }
+
+    function importJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const def = getDefaultData();
+          state = { ...def, ...parsed };
+          saveState();
+          renderAll();
+          showToast('匯入 JSON 成功！');
+        } catch (err) {
+          showToast('JSON 格式錯誤，無法匯入', 'error');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function calcTotals() {
+      const fixedTotal = state.fixedExpenses.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const fixedCash = state.fixedExpenses.filter(x => x.payment === 'cash').reduce((s, x) => s + Number(x.amount || 0), 0);
+      const fixedCard = state.fixedExpenses.filter(x => x.payment === 'card').reduce((s, x) => s + Number(x.amount || 0), 0);
+      const fixedBank = state.fixedExpenses.filter(x => x.payment === 'bank').reduce((s, x) => s + Number(x.amount || 0), 0);
+
+      let varTotal = 0, varCash = 0, varCard = 0, varBank = 0;
+      const varCategoryTotals = {};
+
+      getVarCategoriesList().forEach(cat => {
+        const items = state.variableCategories[cat.key]?.items || [];
+        const sum = items.reduce((s, x) => s + Number(x.amount || 0), 0);
+        varCategoryTotals[cat.key] = sum;
+        varTotal += sum;
+        varCash += items.filter(x => x.payment === 'cash').reduce((s, x) => s + Number(x.amount || 0), 0);
+        varCard += items.filter(x => x.payment === 'card').reduce((s, x) => s + Number(x.amount || 0), 0);
+        varBank += items.filter(x => x.payment === 'bank').reduce((s, x) => s + Number(x.amount || 0), 0);
+      });
+
+      const livingTotal = fixedTotal + varTotal;
+      const livingCash = fixedCash + varCash;
+      const livingCard = fixedCard + varCard;
+      const livingBank = fixedBank + varBank;
+      const availableAfterLiving = Number(state.monthlyIncome || 0) - livingTotal;
+      const otherFiveTotal = state.otherJars.reduce((s, j) => s + Number(j.amount || 0), 0);
+      const unallocated = availableAfterLiving - otherFiveTotal;
+
+      return {
+        fixedTotal, fixedCash, fixedCard, fixedBank,
+        varTotal, varCash, varCard, varBank,
+        varCategoryTotals,
+        livingTotal, livingCash, livingCard, livingBank,
+        availableAfterLiving, otherFiveTotal, unallocated
+      };
+    }
+
+    function getCycleDays(cycleMonthStr) {
+      const [yStr, mStr] = (cycleMonthStr || '2026-12').split('-');
+      const year = Number(yStr) || 2026;
+      const month = Number(mStr) || 12;
+      // 使用正午 12:00 避免任何時區夏令時間偏移誤差
+      const start = new Date(year, month - 1, 5, 12, 0, 0);
+      const end = new Date(year, month, 4, 12, 0, 0);
+
+      let weekdays = 0;
+      let holidays = 0;
+      let weekendOnly = 0;
+      const holidayList = [];
+
+      const cur = new Date(start.getTime());
+      while (cur.getTime() <= end.getTime()) {
+        const y = cur.getFullYear();
+        const m = cur.getMonth() + 1;
+        const d = cur.getDate();
+        const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const dow = cur.getDay();
+        const isWeekend = (dow === 0 || dow === 6);
+        const holidayName = TW_HOLIDAYS[iso];
+        if (holidayName) holidayList.push(`${m}/${d} ${holidayName}`);
+        if (isWeekend || holidayName) {
+          holidays++;
+          if (isWeekend && !holidayName) weekendOnly++;
+        } else {
+          weekdays++;
+        }
+        cur.setDate(cur.getDate() + 1);
+      }
+
+      return {
+        startLabel: `${start.getFullYear()}/${start.getMonth() + 1}/${start.getDate()}`,
+        endLabel: `${end.getFullYear()}/${end.getMonth() + 1}/${end.getDate()}`,
+        totalDays: weekdays + holidays,
+        weekdays,
+        holidays,
+        weekendOnly,
+        holidayList
+      };
+    }
+
+    // 依訂閱/扣款日期與週期，自動推算下次扣款日期與倒數天數
+    function getNextBillingInfo(billingDateStr, cycleMonths) {
+      const cycle = Math.max(1, Number(cycleMonths) || 1);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const parts = (billingDateStr || '2026-12-01').split('-').map(Number);
+      if (parts.length !== 3 || parts.some(isNaN)) {
+        return { dateStr: '未設定', daysLeft: null, monthKey: '2027-01' };
+      }
+
+      let next = new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0);
+      const origDay = parts[2];
+
+      let guard = 0;
+      while (next < today && guard < 240) {
+        const targetYear = next.getFullYear();
+        const targetMonth = next.getMonth() + cycle;
+        const maxDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+        next = new Date(targetYear, targetMonth, Math.min(origDay, maxDay), 0, 0, 0);
+        guard++;
+      }
+
+      const diffDays = Math.round((next - today) / (1000 * 60 * 60 * 24));
+      const y = next.getFullYear();
+      const m = String(next.getMonth() + 1).padStart(2, '0');
+      const d = String(next.getDate()).padStart(2, '0');
+      return {
+        dateStr: `${y}-${m}-${d}`,
+        daysLeft: diffDays,
+        monthKey: `${y}-${m}`
+      };
+    }
+
+    // 依 5 日 ～ 次月 4 日自動拆分成每週（週一至週日或每 7 天一段），並計算每週平日、假日與伙食應放金額
+    function getWeeklyFoodBreakdown() {
+      const [yStr, mStr] = (state.foodCalculator.cycleMonth || '2026-12').split('-');
+      const year = Number(yStr) || 2026;
+      const month = Number(mStr) || 12;
+      const start = new Date(year, month - 1, 5, 12, 0, 0);
+      const end = new Date(year, month, 4, 12, 0, 0);
+      const p = state.foodCalculator.prices;
+      const wdDaily = Number(p.wdBreakfast || 0) + Number(p.wdLunch || 0) + Number(p.wdDinner || 0);
+      const hdDaily = Number(p.hdBreakfast || 0) + Number(p.hdLunch || 0) + Number(p.hdDinner || 0);
+
+      const weeks = [];
+      let cur = new Date(start.getTime());
+      let weekIdx = 1;
+
+      while (cur.getTime() <= end.getTime()) {
+        const wStart = new Date(cur.getTime());
+        let weekdays = 0;
+        let holidays = 0;
+        const holidayNames = [];
+        let daysInWeek = 0;
+
+        for (let i = 0; i < 7 && cur.getTime() <= end.getTime(); i++) {
+          const y = cur.getFullYear();
+          const m = cur.getMonth() + 1;
+          const d = cur.getDate();
+          const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const dow = cur.getDay();
+          const isWeekend = (dow === 0 || dow === 6);
+          const hName = TW_HOLIDAYS[iso];
+          if (hName) holidayNames.push(`${m}/${d}${hName}`);
+          if (isWeekend || hName) holidays++;
+          else weekdays++;
+          daysInWeek++;
+          cur.setDate(cur.getDate() + 1);
+        }
+
+        const wEnd = new Date(cur.getTime() - 24 * 60 * 60 * 1000);
+        const amount = weekdays * wdDaily + holidays * hdDaily;
+        weeks.push({
+          label: `第 ${weekIdx} 週`,
+          range: `${wStart.getMonth() + 1}/${wStart.getDate()} ～ ${wEnd.getMonth() + 1}/${wEnd.getDate()}`,
+          weekdays,
+          holidays,
+          holidayNames,
+          daysInWeek,
+          amount
+        });
+        weekIdx++;
+      }
+
+      return { weeks, wdDaily, hdDaily };
+    }
+
+    function toggleDrawer() {
+      const drawer = document.getElementById('nav-drawer');
+      const backdrop = document.getElementById('drawer-backdrop');
+      if (!drawer || !backdrop) return;
+      const isClosed = drawer.classList.contains('-translate-x-full');
+      if (isClosed) {
+        renderDrawerHistoryList();
+        backdrop.classList.remove('hidden');
+        drawer.classList.remove('-translate-x-full');
+        if (window.lucide) lucide.createIcons();
+      } else {
+        closeDrawer();
+      }
+    }
+
+    function closeDrawer() {
+      const drawer = document.getElementById('nav-drawer');
+      const backdrop = document.getElementById('drawer-backdrop');
+      if (drawer) drawer.classList.add('-translate-x-full');
+      if (backdrop) backdrop.classList.add('hidden');
+    }
+
+    function toggleHistoryMenu() {
+      historyMenuOpen = !historyMenuOpen;
+      const listEl = document.getElementById('drawer-history-list');
+      const chevron = document.getElementById('history-menu-chevron');
+      if (listEl) listEl.classList.toggle('hidden', !historyMenuOpen);
+      if (chevron) chevron.classList.toggle('rotate-180', historyMenuOpen);
+      renderDrawerHistoryList();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderDrawerHistoryList() {
+      const box = document.getElementById('drawer-history-list');
+      if (!box) return;
+      const list = state.history || [];
+      if (list.length === 0) {
+        box.innerHTML = `<div class="px-3 py-2 text-[11px] text-[#8C7B70]">尚無已結算月份</div>`;
+        return;
+      }
+      box.innerHTML = `
+        <button type="button" onclick="openHistoryMonth('all')"
+          class="w-full text-left px-3 py-1.5 rounded-lg text-xs transition ${currentTab === 'history' && selectedHistoryMonth === 'all' ? 'bg-[#8C5A3C] text-white font-semibold' : 'text-[#5C4B41] hover:bg-[#EFE9DF]'}">
+          全部月份總覽（${list.length} 筆）
+        </button>
+        ${list.map(h => `
+          <button type="button" onclick="openHistoryMonth('${h.month}')"
+            class="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs tabular-nums transition ${currentTab === 'history' && selectedHistoryMonth === h.month ? 'bg-[#8C5A3C] text-white font-semibold' : 'text-[#5C4B41] hover:bg-[#EFE9DF]'}">
+            <span>${h.month}</span>
+            <span class="text-[10px] opacity-80">${fmtShort(h.totalEndBalance)}</span>
+          </button>
+        `).join('')}
+      `;
+    }
+
+    function openHistoryMonth(monthStr) {
+      selectedHistoryMonth = monthStr;
+      switchTab('history');
+      renderHistory();
+      closeDrawer();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function updateHeaderDisplay() {
+      const meta = TAB_META[currentTab] || TAB_META.overview;
+      const titleEl = document.getElementById('header-page-title');
+      const subEl = document.getElementById('header-subtitle');
+      const badgeEl = document.getElementById('header-month-badge');
+      const drawerMonthEl = document.getElementById('drawer-current-month');
+      const monthText = (currentTab === 'history' && selectedHistoryMonth !== 'all')
+        ? `檢視：${selectedHistoryMonth}`
+        : (state?.foodCalculator?.cycleMonth || '2026-12');
+
+      if (titleEl) titleEl.textContent = meta.title;
+      if (subEl) subEl.textContent = meta.subtitle;
+      if (badgeEl) badgeEl.textContent = monthText;
+      if (drawerMonthEl) drawerMonthEl.textContent = `目前週期：${state?.foodCalculator?.cycleMonth || '2026-12'}`;
+    }
+
+    function switchTab(tabId) {
+      currentTab = tabId;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      const activePanel = document.getElementById(`tab-${tabId}`);
+      if (activePanel) activePanel.classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        if (btn.dataset.tab === tabId) {
+          btn.className = 'tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-[#8C5A3C] text-[#FFFDF9] shadow-xs transition';
+        } else {
+          btn.className = 'tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-[#5C4B41] hover:text-[#2C221E] hover:bg-[#EFE9DF] transition';
+        }
+      });
+
+      updateHeaderDisplay();
+      renderDrawerHistoryList();
+
+      if (tabId === 'overview') renderDoughnutChart();
+      if (tabId === 'periodic') renderPeriodicBarChart();
+      if (tabId === 'history') renderHistoryTrendChart();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // === 總覽操作函式 ===
+    function updateIncome(val) {
+      state.monthlyIncome = Math.max(0, Number(val) || 0);
+      saveState();
+      renderOverview();
+    }
+    function applyIncomePreset(val) {
+      updateIncome(val);
+      showToast('已套用歷史月份收入');
+    }
+    function toggleEmergencyEdit() {
+      editingEmergency = !editingEmergency;
+      renderOverview();
+      if (window.lucide) lucide.createIcons();
+    }
+    function saveEmergencyEdit() {
+      state.emergency.saved = Math.max(0, Number(document.getElementById('em-saved-input').value) || 0);
+      state.emergency.target = Math.max(1, Number(document.getElementById('em-target-input').value) || 60000);
+      editingEmergency = false;
+      saveState();
+      renderOverview();
+      if (window.lucide) lucide.createIcons();
+      showToast('已更新緊急備用金');
+    }
+    function setPaymentFilter(mode) {
+      state.paymentFilter = mode;
+      saveState();
+      renderOverview();
+      if (window.lucide) lucide.createIcons();
+    }
+    function updateFixedExpense(id, field, val) {
+      const item = state.fixedExpenses.find(x => x.id === id);
+      if (!item) return;
+      item[field] = field === 'amount' ? Math.max(0, Number(val) || 0) : val;
+      if (item.periodicId && (field === 'payment' || field === 'name')) {
+        const p = state.periodic.find(x => x.id === item.periodicId);
+        if (p) p[field] = val;
+      }
+      saveState();
+      renderOverview();
+      renderPeriodic();
+      if (window.lucide) lucide.createIcons();
+    }
+    function deleteFixedExpense(id) {
+      state.fixedExpenses = state.fixedExpenses.filter(x => x.id !== id);
+      saveState();
+      renderOverview();
+      if (window.lucide) lucide.createIcons();
+      showToast('已刪除固定支出項目');
+    }
+    function addFixedExpense(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      state.fixedExpenses.push({
+        id: uid('f'),
+        name: fd.get('name').trim(),
+        amount: Math.max(0, Number(fd.get('amount')) || 0),
+        payment: fd.get('payment') || 'bank',
+        note: (fd.get('note') || '').trim()
+      });
+      e.target.reset();
+      saveState();
+      renderOverview();
+      if (window.lucide) lucide.createIcons();
+      showToast('已新增固定支出');
+    }
+
+    function updateFoodCalcMonth(val) {
+      state.foodCalculator.cycleMonth = val;
+      if (!state.foodCalculator.overrideDays) {
+        const auto = getCycleDays(val);
+        state.foodCalculator.weekdayDays = auto.weekdays;
+        state.foodCalculator.holidayDays = auto.holidays;
+      }
+      saveState();
+      renderOverview();
+      if (window.lucide) lucide.createIcons();
+    }
+    function toggleFoodOverride(checked) {
+      state.foodCalculator.overrideDays = checked;
+      if (!checked) {
+        const auto = getCycleDays(state.foodCalculator.cycleMonth);
+        state.foodCalculator.weekdayDays = auto.weekdays;
+        state.foodCalculator.holidayDays = auto.holidays;
+      }
+      saveState();
+      renderOverview();
+      if (window.lucide) lucide.createIcons();
+    }
+    function updateFoodOverrideDays(field, val) {
+      state.foodCalculator[field] = Math.max(0, Number(val) || 0);
+      saveState();
+      renderOverview();
+      if (window.lucide) lucide.createIcons();
+    }
+    function updateFoodPrice(field, val) {
+      state.foodCalculator.prices[field] = Math.max(0, Number(val) || 0);
+      saveState();
+      renderOverview();
+      if (window.lucide) lucide.createIcons();
+    }
+    function applyFoodEstimate() {
+      const est = calcFoodEstimate();
+      const foodCat = state.variableCategories.food;
+      const bf = foodCat.items.find(x => x.name.includes('早餐'));
+      const ln = foodCat.items.find(x => x.name.includes('午餐'));
+      const dn = foodCat.items.find(x => x.name.includes('晚餐'));
+      if (bf) bf.amount = Math.round(est.breakfast);
+      if (ln) ln.amount = Math.round(est.lunch);
+      if (dn) dn.amount = Math.round(est.dinner);
+      saveState();
+      renderOverview();
+      renderEnvelopes();
+      if (window.lucide) lucide.createIcons();
+      showToast(`已套用伙食費試算 ${fmtNT(est.total)}`);
+    }
+
+    function toggleVarCategory(catKey) {
+      state.variableCategories[catKey].collapsed = !state.variableCategories[catKey].collapsed;
+      saveState();
+      renderOverview();
+      if (window.lucide) lucide.createIcons();
+    }
+    function updateVarItem(catKey, id, field, val) {
+      const item = state.variableCategories[catKey].items.find(x => x.id === id);
+      if (!item) return;
+      item[field] = field === 'amount' ? Math.max(0, Number(val) || 0) : val;
+      if (item.periodicId && (field === 'payment' || field === 'name')) {
+        const p = state.periodic.find(x => x.id === item.periodicId);
+        if (p) p[field] = val;
+      }
+      saveState();
+      renderOverview();
+      renderPeriodic();
+      renderEnvelopes();
+      if (window.lucide) lucide.createIcons();
+    }
+    function deleteVarItem(catKey, id) {
+      if (!state.variableCategories[catKey]) return;
+      state.variableCategories[catKey].items = state.variableCategories[catKey].items.filter(x => x.id !== id);
+      saveState();
+      renderOverview();
+      renderEnvelopes();
+      if (window.lucide) lucide.createIcons();
+      showToast('已刪除小項目');
+    }
+    function addVarItem(e, catKey) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const name = fd.get('name').trim();
+      if (!name) return;
+      state.variableCategories[catKey].items.push({
+        id: uid('v'),
+        name,
+        amount: Math.max(0, Number(fd.get('amount')) || 0),
+        payment: fd.get('payment') || 'cash',
+        note: (fd.get('note') || '').trim()
+      });
+      e.target.reset();
+      saveState();
+      renderOverview();
+      renderEnvelopes();
+      if (window.lucide) lucide.createIcons();
+      showToast(`已新增小項目：${name}`);
+    }
+    function addVarCategory(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const label = fd.get('label').trim();
+      if (!label) return;
+      const key = 'cat_' + Date.now();
+      if (!state.varCategoriesMeta) state.varCategoriesMeta = DEFAULT_VAR_CATEGORIES.map(c => ({ ...c }));
+      state.varCategoriesMeta.push({
+        key,
+        label,
+        badge: 'bg-[#EFE9DF] text-[#5C4B41] border-[#D5C4B2]',
+        icon: 'folder-plus'
+      });
+      state.variableCategories[key] = { collapsed: false, items: [] };
+      e.target.reset();
+      saveState();
+      renderOverview();
+      renderEnvelopes();
+      if (window.lucide) lucide.createIcons();
+      showToast(`已新增中項目：${label}`);
+    }
+    function deleteVarCategory(catKey) {
+      if (catKey === 'food') {
+        showToast('伙食費為週信封核心項目，不可刪除', 'warn');
+        return;
+      }
+      state.varCategoriesMeta = getVarCategoriesList().filter(c => c.key !== catKey);
+      delete state.variableCategories[catKey];
+      saveState();
+      renderOverview();
+      renderEnvelopes();
+      if (window.lucide) lucide.createIcons();
+      showToast('已刪除中項目');
+    }
+    function updateLivingJarField(field, val) {
+      state.livingJarBalance[field] = Number(val) || 0;
+      saveState();
+      renderOverview();
+      if (window.lucide) lucide.createIcons();
+    }
+    function updateOtherJar(idx, val) {
+      state.otherJars[idx].amount = Math.max(0, Number(val) || 0);
+      saveState();
+      renderOverview();
+      if (window.lucide) lucide.createIcons();
+    }
+    function updateOtherJarField(idx, field, val) {
+      state.otherJars[idx][field] = Number(val) || 0;
+      saveState();
+      renderOverview();
+      if (window.lucide) lucide.createIcons();
+    }
+    function rolloverToNextMonth() {
+      const t = calcTotals();
+      const livingPrev = Number(state.livingJarBalance.prevBalance || 0);
+      const livingSpent = Number(state.livingJarBalance.actualSpent || 0);
+      const livingEnd = livingPrev + t.livingTotal - livingSpent;
+
+      const jarSnapshots = [
+        {
+          id: 'living',
+          name: '生活罐',
+          prevBalance: livingPrev,
+          allocated: t.livingTotal,
+          spent: livingSpent,
+          endBalance: livingEnd
+        },
+        ...state.otherJars.map(j => {
+          const prev = Number(j.prevBalance || 0);
+          const alloc = Number(j.amount || 0);
+          const spent = Number(j.actualSpent || 0);
+          return {
+            id: j.id,
+            name: j.name,
+            prevBalance: prev,
+            allocated: alloc,
+            spent,
+            endBalance: prev + alloc - spent
+          };
+        })
+      ];
+
+      const totalSpent = jarSnapshots.reduce((s, x) => s + x.spent, 0);
+      const totalEndBalance = jarSnapshots.reduce((s, x) => s + x.endBalance, 0);
+
+      if (!Array.isArray(state.history)) state.history = [];
+      state.history.unshift({
+        id: uid('h'),
+        month: state.foodCalculator.cycleMonth || new Date().toISOString().slice(0, 7),
+        settledAt: new Date().toISOString().slice(0, 10),
+        income: Number(state.monthlyIncome || 0),
+        fixedBudget: t.fixedTotal,
+        varBudget: t.varTotal,
+        totalSpent,
+        totalEndBalance,
+        note: '',
+        jars: jarSnapshots
+      });
+
+      // 將結餘滾動到下個月
+      state.livingJarBalance.prevBalance = livingEnd;
+      state.livingJarBalance.actualSpent = 0;
+
+      state.otherJars.forEach(j => {
+        j.prevBalance = Number(j.prevBalance || 0) + Number(j.amount || 0) - Number(j.actualSpent || 0);
+        j.actualSpent = 0;
+      });
+
+      // 自動將月份週期推進至下個月
+      const [yStr, mStr] = (state.foodCalculator.cycleMonth || '2026-12').split('-');
+      const nextDate = new Date(Number(yStr) || 2026, Number(mStr) || 12, 1);
+      state.foodCalculator.cycleMonth = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, '0')}`;
+      if (!state.foodCalculator.overrideDays) {
+        const auto = getCycleDays(state.foodCalculator.cycleMonth);
+        state.foodCalculator.weekdayDays = auto.weekdays;
+        state.foodCalculator.holidayDays = auto.holidays;
+      }
+
+      saveState();
+      renderAll();
+      showToast('已結算封存至「歷史紀錄」，並將結餘帶入下個月！');
+    }
+
+    // === 歷史紀錄操作 ===
+    function updateHistoryNote(id, val) {
+      const h = (state.history || []).find(x => x.id === id);
+      if (!h) return;
+      h.note = val;
+      saveState();
+    }
+    function deleteHistoryRecord(id) {
+      state.history = (state.history || []).filter(x => x.id !== id);
+      saveState();
+      renderHistory();
+      if (window.lucide) lucide.createIcons();
+      showToast('已刪除該筆歷史紀錄');
+    }
+    function zeroAllOtherJars() {
+      state.otherJars.forEach(j => { j.amount = 0; });
+      saveState();
+      renderOverview();
+      if (window.lucide) lucide.createIcons();
+      showToast('已將其他五罐全部歸零');
+    }
+    function fillRemainingToJar(idx) {
+      const t = calcTotals();
+      state.otherJars[idx].amount = Math.max(0, state.otherJars[idx].amount + t.unallocated);
+      saveState();
+      renderOverview();
+      if (window.lucide) lucide.createIcons();
+      showToast('已將剩餘金額塞入該罐');
+    }
+    function splitRemainingEvenly() {
+      const t = calcTotals();
+      if (t.availableAfterLiving <= 0) {
+        showToast('目前無多餘金額可均分', 'warn');
+        return;
+      }
+      const each = Math.floor(t.availableAfterLiving / state.otherJars.length);
+      state.otherJars.forEach(j => { j.amount = each; });
+      saveState();
+      renderOverview();
+      if (window.lucide) lucide.createIcons();
+      showToast(`已依餘額均分，每罐 ${fmtNT(each)}`);
+    }
+
+    // === 週期性攤提操作 ===
+    function addPeriodicItem(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const id = uid('p');
+      const name = fd.get('name').trim();
+      const amount = Math.max(1, Number(fd.get('amount')) || 0);
+      const cycleMonths = Math.max(1, Number(fd.get('cycleMonths')) || 1);
+      const payment = fd.get('payment') || 'card';
+      const category = fd.get('category') || 'fixed';
+      const billingDate = fd.get('billingDate') || '2026-12-15';
+      const monthly = Math.round(amount / cycleMonths);
+
+      state.periodic.push({
+        id, name, cycleMonths, amount, payment, category,
+        billingDate
+      });
+
+      if (category === 'fixed') {
+        state.fixedExpenses.push({
+          id: uid('f'), name, amount: monthly, payment,
+          note: cycleMonths > 1 ? `每 ${cycleMonths} 個月 ${fmtShort(amount)} 攤提` : '月週期同步',
+          periodicId: id
+        });
+      } else {
+        const catKey = category.split(':')[1] || 'supplies';
+        if (state.variableCategories[catKey]) {
+          state.variableCategories[catKey].items.push({
+            id: uid('v'), name, amount: monthly, payment,
+            note: `每 ${cycleMonths} 個月 ${fmtShort(amount)} 攤提`,
+            periodicId: id
+          });
+        }
+      }
+
+      e.target.reset();
+      saveState();
+      renderAll();
+      showToast('已新增週期項目並同步至生活罐');
+    }
+
+    function updatePeriodic(idx, field, val) {
+      const p = state.periodic[idx];
+      if (!p) return;
+      p[field] = (field === 'amount' || field === 'cycleMonths') ? Math.max(field === 'cycleMonths' ? 1 : 0, Number(val) || 0) : val;
+      const monthly = Math.round(p.amount / p.cycleMonths);
+
+      const f = state.fixedExpenses.find(x => x.periodicId === p.id);
+      if (f) {
+        f.name = p.name;
+        f.amount = monthly;
+        f.payment = p.payment;
+      }
+      getVarCategoriesList().forEach(cat => {
+        const v = state.variableCategories[cat.key]?.items.find(x => x.periodicId === p.id);
+        if (v) {
+          v.name = p.name;
+          v.amount = monthly;
+          v.payment = p.payment;
+        }
+      });
+
+      saveState();
+      renderAll();
+    }
+
+    function deletePeriodic(idx) {
+      const p = state.periodic[idx];
+      if (!p) return;
+      state.periodic.splice(idx, 1);
+      state.fixedExpenses = state.fixedExpenses.filter(x => x.periodicId !== p.id);
+      getVarCategoriesList().forEach(cat => {
+        if (state.variableCategories[cat.key]) {
+          state.variableCategories[cat.key].items = state.variableCategories[cat.key].items.filter(x => x.periodicId !== p.id);
+        }
+      });
+      saveState();
+      renderAll();
+      showToast('已刪除週期項目與同步項目');
+    }
+
+    // === 夢想存錢計畫操作 ===
+    function addDream(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      state.dreams.unshift({
+        id: uid('d'),
+        name: fd.get('name').trim(),
+        target: Math.max(1, Number(fd.get('target')) || 0),
+        saved: Math.max(0, Number(fd.get('saved')) || 0),
+        monthlyPlan: Math.max(0, Number(fd.get('monthlyPlan')) || 0),
+        jarKey: fd.get('jarKey') || 'undecided',
+        note: (fd.get('note') || '').trim()
+      });
+      e.target.reset();
+      saveState();
+      renderDreams();
+      if (window.lucide) lucide.createIcons();
+      showToast('已新增夢想存錢計畫');
+    }
+    function updateDream(id, field, val) {
+      const d = state.dreams.find(x => x.id === id);
+      if (!d) return;
+      d[field] = (field === 'target' || field === 'saved' || field === 'monthlyPlan')
+        ? Math.max(0, Number(val) || 0)
+        : val;
+      saveState();
+      renderDreams();
+      if (window.lucide) lucide.createIcons();
+    }
+    function deleteDream(id) {
+      state.dreams = state.dreams.filter(x => x.id !== id);
+      saveState();
+      renderDreams();
+      if (window.lucide) lucide.createIcons();
+      showToast('已刪除夢想計畫');
+    }
+
+    // === 渲染函式 ===
+    function renderOverview() {
+      const t = calcTotals();
+      const foodEst = calcFoodEstimate();
+      const cashPct = t.livingTotal > 0 ? ((t.livingCash / t.livingTotal) * 100).toFixed(1) : '0.0';
+      const cardPct = t.livingTotal > 0 ? ((t.livingCard / t.livingTotal) * 100).toFixed(1) : '0.0';
+      const bankPct = t.livingTotal > 0 ? ((t.livingBank / t.livingTotal) * 100).toFixed(1) : '0.0';
+      const emPct = state.emergency.target > 0 ? Math.min(100, (state.emergency.saved / state.emergency.target) * 100) : 0;
+
+      const filterFn = (item) => state.paymentFilter === 'all' || item.payment === state.paymentFilter;
+      const filteredFixed = state.fixedExpenses.filter(filterFn);
+
+      const mealCards = [
+        { key: 'breakfast', label: '早餐', icon: 'sunrise', wdPriceKey: 'wdBreakfast', hdPriceKey: 'hdBreakfast', wdSubtotal: foodEst.wdBreakfast, hdSubtotal: foodEst.hdBreakfast, total: foodEst.breakfast },
+        { key: 'lunch', label: '午餐', icon: 'sun', wdPriceKey: 'wdLunch', hdPriceKey: 'hdLunch', wdSubtotal: foodEst.wdLunch, hdSubtotal: foodEst.hdLunch, total: foodEst.lunch },
+        { key: 'dinner', label: '晚餐', icon: 'moon', wdPriceKey: 'wdDinner', hdPriceKey: 'hdDinner', wdSubtotal: foodEst.wdDinner, hdSubtotal: foodEst.hdDinner, total: foodEst.dinner }
+      ];
+
+      const el = document.getElementById('tab-overview');
+      el.innerHTML = `
+        <!-- A. 頂部 KPI 3 張卡片（緊急預備金統一於下方長期儲蓄罐管理） -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="warm-card rounded-2xl p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-medium text-[#6E5D53]">本月收入</span>
+                <span class="w-7 h-7 rounded-lg bg-[#EFE9DF] text-[#8C5A3C] flex items-center justify-center"><i data-lucide="trending-up" class="w-4 h-4"></i></span>
+              </div>
+              <div class="flex items-center gap-1">
+                <span class="text-sm font-semibold text-[#6E5D53]">NT$</span>
+                <input type="number" value="${state.monthlyIncome}" onchange="updateIncome(this.value)"
+                  class="w-full bg-transparent text-2xl font-bold text-[#2C221E] tabular-nums focus:outline-none focus:ring-1 focus:ring-[#8C5A3C] rounded px-1 -ml-1" />
+              </div>
+            </div>
+            <div class="mt-3">
+              <select onchange="applyIncomePreset(this.value)" class="w-full warm-input rounded-lg px-2.5 py-1.5 text-[11px] text-[#5C4B41]">
+                ${INCOME_PRESETS.map(p => `<option value="${p.value}" ${Number(state.monthlyIncome) === p.value ? 'selected' : ''}>${p.label}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div class="warm-card rounded-2xl p-5 flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-medium text-[#6E5D53]">固定支出（生活罐）</span>
+              <span class="w-7 h-7 rounded-lg bg-sky-50 text-[#4A7C9B] flex items-center justify-center"><i data-lucide="repeat" class="w-4 h-4"></i></span>
+            </div>
+            <div class="text-2xl font-bold text-[#2C221E] tabular-nums">${fmtNT(t.fixedTotal)}</div>
+            <div class="text-[11px] text-[#6E5D53] mt-3 pt-2 border-t border-[#E5DDD0] flex flex-wrap items-center gap-1.5 tabular-nums">
+              <span class="text-[#2E7D5B] font-medium">現 ${fmtShort(t.fixedCash)}</span>
+              <span class="text-[#CBBBA8]">•</span>
+              <span class="text-[#4A7C9B] font-medium">卡 ${fmtShort(t.fixedCard)}</span>
+              <span class="text-[#CBBBA8]">•</span>
+              <span class="text-[#8C5A3C] font-medium">扣 ${fmtShort(t.fixedBank)}</span>
+            </div>
+          </div>
+
+          <div class="warm-card rounded-2xl p-5 flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-medium text-[#6E5D53]">變動支出（生活罐）</span>
+              <span class="w-7 h-7 rounded-lg bg-amber-50 text-[#B4691E] flex items-center justify-center"><i data-lucide="activity" class="w-4 h-4"></i></span>
+            </div>
+            <div class="text-2xl font-bold text-[#2C221E] tabular-nums">${fmtNT(t.varTotal)}</div>
+            <div class="text-[11px] text-[#6E5D53] mt-3 pt-2 border-t border-[#E5DDD0] flex flex-wrap items-center gap-1.5 tabular-nums">
+              <span class="text-[#2E7D5B] font-medium">現 ${fmtShort(t.varCash)}</span>
+              <span class="text-[#CBBBA8]">•</span>
+              <span class="text-[#4A7C9B] font-medium">卡 ${fmtShort(t.varCard)}</span>
+              <span class="text-[#CBBBA8]">•</span>
+              <span class="text-[#8C5A3C] font-medium">扣 ${fmtShort(t.varBank)}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- B. 優先順序公式與三向付款分流條 -->
+        <div class="warm-card rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-[#8C5A3C] flex items-center gap-1.5">
+              <i data-lucide="git-commit-horizontal" class="w-4 h-4"></i>優先順序公式：先滿足生活罐，有餘錢再分配其他五罐
+            </span>
+            ${(t.availableAfterLiving < 0 || t.unallocated < 0)
+              ? `<span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">超支提醒！</span>`
+              : `<span class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#2E7D5B] border border-emerald-200">財務配置健康</span>`
+            }
+          </div>
+
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-2 text-xs sm:text-sm tabular-nums">
+            <span class="warm-inset px-3 py-1.5 rounded-lg"><span class="text-[#6E5D53]">本月收入</span> <strong class="text-[#2C221E] ml-1">${fmtNum(state.monthlyIncome)}</strong></span>
+            <span class="text-[#8C5A3C] font-bold">−</span>
+            <span class="warm-inset px-3 py-1.5 rounded-lg"><span class="text-[#6E5D53]">生活罐合計</span> <strong class="text-[#4A7C9B] ml-1">${fmtNum(t.livingTotal)}</strong></span>
+            <span class="text-[#8C5A3C] font-bold">=</span>
+            <span class="warm-inset border ${t.availableAfterLiving < 0 ? 'border-rose-300' : 'border-emerald-300'} px-3 py-1.5 rounded-lg"><span class="text-[#6E5D53]">可分配餘錢</span> <strong class="${t.availableAfterLiving < 0 ? 'text-rose-700' : 'text-[#2E7D5B]'} ml-1">${fmtNum(t.availableAfterLiving)}</strong></span>
+            <span class="text-[#8C5A3C] font-bold">−</span>
+            <span class="warm-inset px-3 py-1.5 rounded-lg"><span class="text-[#6E5D53]">其他五罐</span> <strong class="text-[#8C5A3C] ml-1">${fmtNum(t.otherFiveTotal)}</strong></span>
+            <span class="text-[#8C5A3C] font-bold">=</span>
+            <span class="warm-inset border ${t.unallocated < 0 ? 'border-rose-300' : 'border-[#E5DDD0]'} px-3 py-1.5 rounded-lg"><span class="text-[#6E5D53]">尚餘未分配</span> <strong class="${t.unallocated < 0 ? 'text-rose-700' : 'text-[#2C221E]'} ml-1">${fmtNum(t.unallocated)}</strong></span>
+          </div>
+
+          <div class="pt-2 border-t border-[#E5DDD0]">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs mb-1.5 tabular-nums">
+              <span class="text-[#2E7D5B] font-medium">現金應備：${fmtNT(t.livingCash)}（${cashPct}%）</span>
+              <span class="text-[#4A7C9B] font-medium">信用卡預留：${fmtNT(t.livingCard)}（${cardPct}%）</span>
+              <span class="text-[#8C5A3C] font-medium">銀行扣款：${fmtNT(t.livingBank)}（${bankPct}%）</span>
+            </div>
+            <div class="w-full h-2.5 bg-[#EFE9DF] rounded-full overflow-hidden flex">
+              <div class="bg-[#2E7D5B] h-full transition-all" style="width:${cashPct}%"></div>
+              <div class="bg-[#4A7C9B] h-full transition-all" style="width:${cardPct}%"></div>
+              <div class="bg-[#8C5A3C] h-full transition-all" style="width:${bankPct}%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- C. 生活罐細項規劃 -->
+        <div class="space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h2 class="text-lg font-bold text-[#2C221E] flex items-center gap-2">
+              <i data-lucide="list-checks" class="w-5 h-5 text-[#8C5A3C]"></i>生活罐細項規劃
+            </h2>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex rounded-lg warm-card p-0.5 text-xs">
+                <button type="button" onclick="setPaymentFilter('all')" class="px-2.5 py-1 rounded-md font-medium transition ${state.paymentFilter === 'all' ? 'bg-[#8C5A3C] text-white' : 'text-[#6E5D53] hover:text-[#2C221E]'}">全部</button>
+                <button type="button" onclick="setPaymentFilter('cash')" class="px-2.5 py-1 rounded-md font-medium transition ${state.paymentFilter === 'cash' ? 'bg-[#2E7D5B] text-white' : 'text-[#6E5D53] hover:text-[#2C221E]'}">現金</button>
+                <button type="button" onclick="setPaymentFilter('card')" class="px-2.5 py-1 rounded-md font-medium transition ${state.paymentFilter === 'card' ? 'bg-[#4A7C9B] text-white' : 'text-[#6E5D53] hover:text-[#2C221E]'}">信用卡</button>
+                <button type="button" onclick="setPaymentFilter('bank')" class="px-2.5 py-1 rounded-md font-medium transition ${state.paymentFilter === 'bank' ? 'bg-[#B07D56] text-white' : 'text-[#6E5D53] hover:text-[#2C221E]'}">銀行扣款</button>
+              </div>
+              <span class="text-xs px-2 py-1 rounded-lg bg-emerald-50 text-[#2E7D5B] border border-emerald-200 font-medium tabular-nums">現 ${fmtShort(t.livingCash)}</span>
+              <span class="text-xs px-2 py-1 rounded-lg bg-sky-50 text-[#4A7C9B] border border-sky-200 font-medium tabular-nums">卡 ${fmtShort(t.livingCard)}</span>
+              <span class="text-xs px-2 py-1 rounded-lg bg-[#EFE9DF] text-[#8C5A3C] border border-[#DDD3C5] font-medium tabular-nums">扣 ${fmtShort(t.livingBank)}</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <!-- 左側：固定支出 -->
+            <div class="xl:col-span-5 warm-card rounded-2xl p-4 sm:p-5 flex flex-col">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-[#E5DDD0]">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md bg-sky-50 text-[#4A7C9B] border border-sky-200 text-xs font-semibold">固定支出</span>
+                  <span class="text-xs text-[#6E5D53] tabular-nums">${state.fixedExpenses.length} 筆</span>
+                </div>
+                <div class="text-xs font-semibold text-[#2C221E] tabular-nums">${fmtNT(t.fixedTotal)}</div>
+              </div>
+
+              <div class="space-y-2.5 flex-1">
+                ${filteredFixed.length === 0 ? `<p class="text-xs text-[#6E5D53] text-center py-6">此篩選條件下無固定支出項目</p>` : filteredFixed.map(item => `
+                  <div class="warm-inset rounded-xl p-3 space-y-2 hover:border-[#CBBBA8] transition">
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                        <input type="text" value="${item.name}" onchange="updateFixedExpense('${item.id}', 'name', this.value)"
+                          class="bg-transparent text-sm font-medium text-[#2C221E] focus:outline-none focus:bg-[#FFFDF9] rounded px-1 -ml-1 w-full truncate" />
+                        ${item.periodicId ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-[#B4691E] border border-amber-200 font-medium shrink-0">週期</span>` : ''}
+                      </div>
+                      <div class="flex items-center warm-input rounded-lg px-2 py-0.5 shrink-0">
+                        <span class="text-[11px] text-[#6E5D53] mr-1">$</span>
+                        <input type="number" value="${item.amount}" onchange="updateFixedExpense('${item.id}', 'amount', this.value)"
+                          class="w-16 bg-transparent text-sm font-semibold text-right text-[#2C221E] tabular-nums focus:outline-none" />
+                      </div>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                      <input type="text" value="${item.note || ''}" placeholder="備註..." onchange="updateFixedExpense('${item.id}', 'note', this.value)"
+                        class="flex-1 min-w-[120px] bg-transparent text-[11px] text-[#6E5D53] focus:outline-none focus:bg-[#FFFDF9] rounded px-1 -ml-1" />
+                      <div class="flex items-center gap-1.5">
+                        ${paymentToggle3HTML(
+                          item.payment,
+                          `updateFixedExpense('${item.id}', 'payment', 'cash')`,
+                          `updateFixedExpense('${item.id}', 'payment', 'card')`,
+                          `updateFixedExpense('${item.id}', 'payment', 'bank')`
+                        )}
+                        <button type="button" onclick="deleteFixedExpense('${item.id}')" class="text-[#9C8B7E] hover:text-rose-700 transition p-1" title="刪除">
+                          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+
+              <form onsubmit="addFixedExpense(event)" class="mt-4 pt-3 border-t border-[#E5DDD0] grid grid-cols-12 gap-2">
+                <input required name="name" type="text" placeholder="項目名稱" class="col-span-6 warm-input rounded-lg px-2.5 py-1.5 text-xs placeholder-[#9C8B7E]" />
+                <input required name="amount" type="number" min="0" placeholder="金額" class="col-span-3 warm-input rounded-lg px-2 py-1.5 text-xs placeholder-[#9C8B7E]" />
+                <select name="payment" class="col-span-3 warm-input rounded-lg px-1.5 py-1.5 text-xs">
+                  <option value="bank">銀行扣款</option>
+                  <option value="card">信用卡</option>
+                  <option value="cash">現金</option>
+                </select>
+                <input name="note" type="text" placeholder="備註（選填）" class="col-span-8 warm-input rounded-lg px-2.5 py-1.5 text-xs placeholder-[#9C8B7E]" />
+                <button type="submit" class="col-span-4 bg-[#8C5A3C] hover:bg-[#73482E] text-white text-xs font-semibold rounded-lg py-1.5 transition">+ 新增</button>
+              </form>
+            </div>
+
+            <!-- 右側：變動支出 -->
+            <div class="xl:col-span-7 space-y-4">
+              <!-- 伙食費輔助試算器（優化 3 欄卡片排版） -->
+              <div class="warm-card rounded-2xl p-4 sm:p-5 space-y-4 border-[#CBB49B]">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-[#E5DDD0]">
+                  <div>
+                    <h3 class="text-sm font-bold text-[#2C221E] flex items-center gap-2">
+                      <i data-lucide="calculator" class="w-4 h-4 text-[#8C5A3C]"></i>伙食費輔助試算器（5日 ～ 次月4日）
+                    </h3>
+                    <p class="text-[11px] text-[#6E5D53] mt-0.5 leading-relaxed">
+                      區間：${foodEst.startLabel} ～ ${foodEst.endLabel}（共 ${foodEst.totalDays} 天：平日 ${foodEst.weekdays} 天、放假 ${foodEst.holidays} 天）
+                      ${foodEst.holidayList.length > 0 ? `<br/>含國定假日：${foodEst.holidayList.join('、')}` : '• 自動排除週末與台灣國定假日'}
+                    </p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <input type="month" value="${state.foodCalculator.cycleMonth}" onchange="updateFoodCalcMonth(this.value)"
+                      class="warm-input rounded-lg px-2.5 py-1.5 text-xs" />
+                    <label class="inline-flex items-center gap-1.5 text-[11px] text-[#5C4B41] cursor-pointer warm-inset rounded-lg px-2.5 py-1.5">
+                      <input type="checkbox" ${state.foodCalculator.overrideDays ? 'checked' : ''} onchange="toggleFoodOverride(this.checked)" class="accent-[#8C5A3C]" />
+                      手動改天數
+                    </label>
+                    ${state.foodCalculator.overrideDays ? `
+                      <button type="button" onclick="toggleFoodOverride(false)" class="text-[11px] px-2.5 py-1.5 rounded-lg bg-[#EFE9DF] hover:bg-[#E2D8C8] text-[#5C4B41] font-medium transition">
+                        重設自動天數
+                      </button>
+                    ` : ''}
+                  </div>
+                </div>
+
+                <!-- 天數統計列 -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs tabular-nums">
+                  <div class="warm-inset rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                    <span class="text-[#6E5D53]">平日天數</span>
+                    ${state.foodCalculator.overrideDays
+                      ? `<input type="number" min="0" value="${foodEst.weekdays}" onchange="updateFoodOverrideDays('weekdayDays', this.value)" class="w-14 warm-input rounded px-1.5 py-0.5 text-right font-bold text-[#2E7D5B]" />`
+                      : `<strong class="text-base text-[#2E7D5B]">${foodEst.weekdays} 天</strong>`
+                    }
+                  </div>
+                  <div class="warm-inset rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                    <span class="text-[#6E5D53]">放假天數</span>
+                    ${state.foodCalculator.overrideDays
+                      ? `<input type="number" min="0" value="${foodEst.holidays}" onchange="updateFoodOverrideDays('holidayDays', this.value)" class="w-14 warm-input rounded px-1.5 py-0.5 text-right font-bold text-[#4A7C9B]" />`
+                      : `<strong class="text-base text-[#4A7C9B]">${foodEst.holidays} 天</strong>`
+                    }
+                  </div>
+                  <div class="col-span-2 sm:col-span-1 bg-[#EFE9DF]/80 border border-[#DDD3C5] rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                    <span class="text-[#6E5D53]">試算總計</span>
+                    <strong class="text-base text-[#8C5A3C]">${fmtNT(foodEst.total)}</strong>
+                  </div>
+                </div>
+
+                <!-- 早／午／晚餐獨立 3 欄卡片 -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 tabular-nums">
+                  ${mealCards.map(m => `
+                    <div class="warm-inset rounded-xl p-3.5 flex flex-col justify-between space-y-3">
+                      <div class="flex items-center justify-between">
+                        <span class="text-sm font-bold text-[#2C221E] flex items-center gap-1.5">
+                          <i data-lucide="${m.icon}" class="w-4 h-4 text-[#8C5A3C]"></i>${m.label}
+                        </span>
+                        <span class="text-sm font-bold text-[#8C5A3C]">${fmtShort(m.total)}</span>
+                      </div>
+
+                      <div class="grid grid-cols-2 gap-2 text-[11px]">
+                        <label class="space-y-1">
+                          <span class="text-[#6E5D53] block">平日單價</span>
+                          <input type="number" min="0" value="${state.foodCalculator.prices[m.wdPriceKey]}" onchange="updateFoodPrice('${m.wdPriceKey}', this.value)"
+                            class="w-full warm-input rounded-lg px-2 py-1.5 text-xs font-semibold text-right" />
+                        </label>
+                        <label class="space-y-1">
+                          <span class="text-[#6E5D53] block">假日單價</span>
+                          <input type="number" min="0" value="${state.foodCalculator.prices[m.hdPriceKey]}" onchange="updateFoodPrice('${m.hdPriceKey}', this.value)"
+                            class="w-full warm-input rounded-lg px-2 py-1.5 text-xs font-semibold text-right" />
+                        </label>
+                      </div>
+
+                      <div class="pt-2 border-t border-[#DDD3C5]/80 space-y-1 text-[11px]">
+                        <div class="flex justify-between text-[#6E5D53]">
+                          <span>平日 ${foodEst.weekdays} 天小計</span>
+                          <span class="font-medium text-[#2E7D5B]">${fmtShort(m.wdSubtotal)}</span>
+                        </div>
+                        <div class="flex justify-between text-[#6E5D53]">
+                          <span>假日 ${foodEst.holidays} 天小計</span>
+                          <span class="font-medium text-[#4A7C9B]">${fmtShort(m.hdSubtotal)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+
+                <!-- 底部彙總與一鍵套用 -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#E5DDD0]">
+                  <div class="text-xs text-[#6E5D53] tabular-nums">
+                    早餐 <strong class="text-[#2C221E]">${fmtShort(foodEst.breakfast)}</strong>
+                    + 午餐 <strong class="text-[#2C221E]">${fmtShort(foodEst.lunch)}</strong>
+                    + 晚餐 <strong class="text-[#2C221E]">${fmtShort(foodEst.dinner)}</strong>
+                    = <strong class="text-sm text-[#8C5A3C]">${fmtNT(foodEst.total)}</strong>
+                  </div>
+                  <button type="button" onclick="applyFoodEstimate()" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#8C5A3C] hover:bg-[#73482E] text-white text-xs font-semibold transition shrink-0">
+                    <i data-lucide="check" class="w-3.5 h-3.5"></i>一鍵套用至伙食費
+                  </button>
+                </div>
+              </div>
+
+              <!-- 變動支出中項目階層（支援新增中項目與小項目） -->
+              <div class="space-y-3">
+                <form onsubmit="addVarCategory(event)" class="warm-card rounded-2xl p-3 flex flex-wrap items-center gap-2">
+                  <span class="text-xs font-semibold text-[#8C5A3C] flex items-center gap-1.5 mr-1">
+                    <i data-lucide="folder-plus" class="w-4 h-4"></i>新增中項目
+                  </span>
+                  <input required name="label" type="text" placeholder="例：寵物、治裝、社交" class="flex-1 min-w-[140px] warm-input rounded-lg px-2.5 py-1.5 text-xs placeholder-[#9C8B7E]" />
+                  <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-[#8C5A3C] hover:bg-[#73482E] text-white text-xs font-semibold transition">+ 新增中項目</button>
+                </form>
+
+                ${getVarCategoriesList().map(cat => {
+                  const catState = state.variableCategories[cat.key];
+                  const items = (catState?.items || []).filter(filterFn);
+                  const catTotal = t.varCategoryTotals[cat.key] || 0;
+                  const collapsed = !!catState?.collapsed;
+
+                  return `
+                    <div class="warm-card rounded-2xl overflow-hidden">
+                      <div class="w-full px-4 py-3 flex items-center justify-between bg-[#EFE9DF]/55 hover:bg-[#EFE9DF] transition">
+                        <button type="button" onclick="toggleVarCategory('${cat.key}')" class="flex items-center gap-2 flex-1 text-left">
+                          <span class="px-2 py-0.5 rounded-md border text-xs font-semibold inline-flex items-center gap-1 ${cat.badge}">
+                            <i data-lucide="${cat.icon}" class="w-3.5 h-3.5"></i>${cat.label}
+                          </span>
+                          <span class="text-xs text-[#6E5D53] tabular-nums">${(catState?.items || []).length} 項</span>
+                        </button>
+                        <div class="flex items-center gap-2">
+                          <span class="text-xs font-bold text-[#2C221E] tabular-nums">${fmtNT(catTotal)}</span>
+                          ${cat.key !== 'food' ? `
+                            <button type="button" onclick="deleteVarCategory('${cat.key}')" class="text-[#9C8B7E] hover:text-rose-700 p-1 transition" title="刪除中項目">
+                              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                          ` : ''}
+                          <button type="button" onclick="toggleVarCategory('${cat.key}')" class="p-0.5 text-[#6E5D53]">
+                            <i data-lucide="${collapsed ? 'chevron-down' : 'chevron-up'}" class="w-4 h-4"></i>
+                          </button>
+                        </div>
+                      </div>
+                      ${collapsed ? '' : `
+                        <div class="p-3 space-y-2 border-t border-[#E5DDD0]">
+                          ${items.length === 0 ? `<p class="text-xs text-[#6E5D53] text-center py-3">此中項目尚無小項目</p>` : items.map(item => `
+                            <div class="warm-inset rounded-xl p-3 space-y-2">
+                              <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                                  <input type="text" value="${item.name}" onchange="updateVarItem('${cat.key}', '${item.id}', 'name', this.value)"
+                                    class="bg-transparent text-sm font-medium text-[#2C221E] focus:outline-none focus:bg-[#FFFDF9] rounded px-1 -ml-1 w-full truncate" />
+                                  ${item.periodicId ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-[#B4691E] border border-amber-200 font-medium shrink-0">週期</span>` : ''}
+                                </div>
+                                <div class="flex items-center warm-input rounded-lg px-2 py-0.5 shrink-0">
+                                  <span class="text-[11px] text-[#6E5D53] mr-1">$</span>
+                                  <input type="number" value="${item.amount}" onchange="updateVarItem('${cat.key}', '${item.id}', 'amount', this.value)"
+                                    class="w-16 bg-transparent text-sm font-semibold text-right text-[#2C221E] tabular-nums focus:outline-none" />
+                                </div>
+                              </div>
+                              <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <input type="text" value="${item.note || ''}" placeholder="備註..." onchange="updateVarItem('${cat.key}', '${item.id}', 'note', this.value)"
+                                  class="flex-1 min-w-[120px] bg-transparent text-[11px] text-[#6E5D53] focus:outline-none focus:bg-[#FFFDF9] rounded px-1 -ml-1" />
+                                <div class="flex items-center gap-1.5">
+                                  ${paymentToggle3HTML(
+                                    item.payment,
+                                    `updateVarItem('${cat.key}', '${item.id}', 'payment', 'cash')`,
+                                    `updateVarItem('${cat.key}', '${item.id}', 'payment', 'card')`,
+                                    `updateVarItem('${cat.key}', '${item.id}', 'payment', 'bank')`
+                                  )}
+                                  <button type="button" onclick="deleteVarItem('${cat.key}', '${item.id}')" class="text-[#9C8B7E] hover:text-rose-700 transition p-1" title="刪除小項目">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          `).join('')}
+
+                          <form onsubmit="addVarItem(event, '${cat.key}')" class="pt-2 mt-1 border-t border-[#E5DDD0] grid grid-cols-12 gap-2">
+                            <input required name="name" type="text" placeholder="新增小項目" class="col-span-5 warm-input rounded-lg px-2.5 py-1.5 text-xs placeholder-[#9C8B7E]" />
+                            <input required name="amount" type="number" min="0" placeholder="金額" class="col-span-3 warm-input rounded-lg px-2 py-1.5 text-xs placeholder-[#9C8B7E]" />
+                            <select name="payment" class="col-span-2 warm-input rounded-lg px-1 py-1.5 text-[11px]">
+                              <option value="cash">現金</option>
+                              <option value="card">信用卡</option>
+                              <option value="bank">銀行</option>
+                            </select>
+                            <button type="submit" class="col-span-2 bg-[#8C5A3C] hover:bg-[#73482E] text-white text-xs font-semibold rounded-lg py-1.5 transition">+</button>
+                          </form>
+                        </div>
+                      `}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- D. 餘錢分配：其他五罐 + 目前罐內金額 + 即時環圈圖 -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-2">
+          <div class="lg:col-span-7 xl:col-span-8 warm-card rounded-2xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-bold text-[#2C221E] flex items-center gap-2">
+                  <i data-lucide="layers" class="w-4 h-4 text-[#8C5A3C]"></i>六罐子目前金額與月結算
+                </h2>
+                <p class="text-[11px] text-[#6E5D53] mt-0.5">月初規劃「本月撥入」、月底填入 App 記帳的「本月總花費」，一鍵結算即自動帶入下月結餘</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="openConfirmModal('結算並進入下個月', '確定要把「生活罐與其他五罐」的目前結餘自動帶入成為下個月的「上月結餘」，並將本月總花費歸零嗎？', rolloverToNextMonth)"
+                  class="text-xs px-3 py-1.5 rounded-lg bg-[#2E7D5B] hover:bg-emerald-800 text-white font-semibold transition">
+                  結算至下個月
+                </button>
+                <button type="button" onclick="splitRemainingEvenly()" class="text-xs px-2.5 py-1.5 rounded-lg bg-[#EFE9DF] hover:bg-[#E2D8C8] text-[#8C5A3C] font-medium border border-[#DDD3C5] transition">依餘額均分</button>
+                <button type="button" onclick="zeroAllOtherJars()" class="text-xs px-2.5 py-1.5 rounded-lg warm-inset hover:bg-[#EFE9DF] text-[#6E5D53] transition">全部歸零</button>
+              </div>
+            </div>
+
+            <!-- 生活罐目前罐內金額卡片 -->
+            ${(() => {
+              const lPrev = Number(state.livingJarBalance.prevBalance || 0);
+              const lSpent = Number(state.livingJarBalance.actualSpent || 0);
+              const lNow = lPrev + t.livingTotal - lSpent;
+              return `
+                <div class="warm-inset rounded-xl p-4 border-[#CBB49B] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="w-2.5 h-2.5 rounded-full bg-[#4A7C9B]"></span>
+                      <h3 class="text-sm font-bold text-[#2C221E]">生活罐</h3>
+                      <span class="text-[11px] px-2 py-0.5 rounded bg-[#FFFDF9] border border-[#DDD3C5] text-[#6E5D53] tabular-nums">本月撥入 ${fmtShort(t.livingTotal)}</span>
+                    </div>
+                    <p class="text-[11px] text-[#6E5D53] mt-1">月底將其他 App 記的本月生活總花費填入右側即可</p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-3 tabular-nums">
+                    <label class="text-[11px] text-[#6E5D53]">上月結餘
+                      <input type="number" value="${lPrev}" onchange="updateLivingJarField('prevBalance', this.value)"
+                        class="block w-24 mt-0.5 warm-input rounded-lg px-2 py-1 text-xs font-semibold text-right" />
+                    </label>
+                    <label class="text-[11px] text-[#6E5D53]">本月總花費
+                      <input type="number" min="0" value="${lSpent}" onchange="updateLivingJarField('actualSpent', this.value)"
+                        class="block w-24 mt-0.5 warm-input rounded-lg px-2 py-1 text-xs font-semibold text-right text-rose-700" />
+                    </label>
+                    <div class="bg-[#FFFDF9] border border-[#DDD3C5] rounded-xl px-3 py-1.5 text-right min-w-[96px]">
+                      <span class="text-[10px] text-[#6E5D53] block">目前罐內</span>
+                      <strong class="text-base ${lNow < 0 ? 'text-rose-700' : 'text-[#2E7D5B]'}">${fmtShort(lNow)}</strong>
+                    </div>
+                  </div>
+                </div>
+              `;
+            })()}
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              ${state.otherJars.map((j, idx) => {
+                const ratio = state.monthlyIncome > 0 ? ((j.amount / state.monthlyIncome) * 100).toFixed(1) : '0.0';
+                const maxSlider = Math.max(10000, t.availableAfterLiving > 0 ? t.availableAfterLiving : 10000);
+                const prevBal = Number(j.prevBalance || 0);
+                const spent = Number(j.actualSpent || 0);
+                const jarNow = prevBal + Number(j.amount || 0) - spent;
+                return `
+                  <div class="warm-inset rounded-xl p-4 space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <div class="flex items-center gap-2">
+                          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${j.color}"></span>
+                          <h3 class="text-sm font-semibold text-[#2C221E]">${j.name}</h3>
+                        </div>
+                        <p class="text-[11px] text-[#6E5D53] mt-0.5">${j.desc}</p>
+                      </div>
+                      <div class="text-right">
+                        <span class="text-[10px] text-[#6E5D53] block">目前罐內</span>
+                        <span class="text-sm font-bold tabular-nums ${jarNow < 0 ? 'text-rose-700' : 'text-[#2E7D5B]'}">${fmtShort(jarNow)}</span>
+                      </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 text-[11px] tabular-nums">
+                      <label class="text-[#6E5D53]">上月結餘
+                        <input type="number" value="${prevBal}" onchange="updateOtherJarField(${idx}, 'prevBalance', this.value)"
+                          class="mt-0.5 w-full warm-input rounded-lg px-2 py-1 text-xs font-medium text-right" />
+                      </label>
+                      <label class="text-[#6E5D53]">本月總花費
+                        <input type="number" min="0" value="${spent}" onchange="updateOtherJarField(${idx}, 'actualSpent', this.value)"
+                          class="mt-0.5 w-full warm-input rounded-lg px-2 py-1 text-xs font-medium text-right text-rose-700" />
+                      </label>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 pt-1 border-t border-[#E5DDD0]">
+                      <div class="flex items-center gap-1.5">
+                        <span class="text-[11px] text-[#6E5D53]">撥入</span>
+                        <input type="number" min="0" value="${j.amount}" onchange="updateOtherJar(${idx}, this.value)"
+                          class="w-20 warm-input rounded-lg px-2 py-1 text-xs font-bold tabular-nums" />
+                        <span class="text-[10px] text-[#6E5D53] tabular-nums">(${ratio}%)</span>
+                      </div>
+                      <div class="flex items-center gap-1">
+                        <button type="button" onclick="updateOtherJar(${idx}, 0)" class="text-[10px] px-1.5 py-1 rounded bg-[#FFFDF9] hover:bg-[#EFE9DF] text-[#6E5D53] border border-[#DDD3C5] transition">歸零</button>
+                        <button type="button" onclick="fillRemainingToJar(${idx})" class="text-[10px] px-1.5 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-[#2E7D5B] border border-emerald-200 transition">塞入剩餘</button>
+                      </div>
+                    </div>
+                    <input type="range" min="0" max="${maxSlider}" step="100" value="${j.amount}" oninput="updateOtherJar(${idx}, this.value)" class="w-full h-1.5" />
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 xl:col-span-4 warm-card rounded-2xl p-5 flex flex-col">
+            <h3 class="text-base font-bold text-[#2C221E] mb-3">六罐子佔本月收入比例</h3>
+            <div class="h-56 relative flex items-center justify-center">
+              <canvas id="overviewDoughnutChart"></canvas>
+            </div>
+            <div id="doughnut-legend" class="mt-4 space-y-1.5 text-xs tabular-nums"></div>
+          </div>
+        </div>
+      `;
+
+      renderDoughnutChart();
+    }
+
+    function renderDoughnutChart() {
+      const canvas = document.getElementById('overviewDoughnutChart');
+      const legendBox = document.getElementById('doughnut-legend');
+      if (!canvas || typeof Chart === 'undefined') return;
+      if (doughnutChart) doughnutChart.destroy();
+
+      const t = calcTotals();
+      const labels = ['生活罐-固定', '生活罐-變動', ...state.otherJars.map(j => j.name)];
+      const data = [t.fixedTotal, t.varTotal, ...state.otherJars.map(j => j.amount)];
+      const colors = ['#4A7C9B', '#C07A2B', ...state.otherJars.map(j => j.color)];
+
+      if (t.unallocated > 0) {
+        labels.push('尚餘未分配');
+        data.push(t.unallocated);
+        colors.push('#CBBBA8');
+      }
+
+      const totalForPct = Math.max(state.monthlyIncome, data.reduce((a, b) => a + b, 0)) || 1;
+
+      doughnutChart = new Chart(canvas, {
+        type: 'doughnut',
+        data: {
+          labels,
+          datasets: [{
+            data,
+            backgroundColor: colors,
+            borderColor: '#FFFDF9',
+            borderWidth: 2,
+            hoverOffset: 5
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '62%',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${ctx.label}: ${fmtNT(ctx.parsed)} (${((ctx.parsed / totalForPct) * 100).toFixed(1)}%)`
+              }
+            }
+          }
+        }
+      });
+
+      if (legendBox) {
+        legendBox.innerHTML = labels.map((lbl, i) => `
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-2 text-[#6E5D53]">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${colors[i]}"></span>
+              <span>${lbl}</span>
+            </span>
+            <span class="text-[#2C221E] font-medium">${fmtShort(data[i])} <span class="text-[#6E5D53] text-[11px]">(${((data[i] / totalForPct) * 100).toFixed(1)}%)</span></span>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderPeriodic() {
+      const monthlyTotal = state.periodic.reduce((s, p) => s + Math.round(p.amount / p.cycleMonths), 0);
+      const monthlyCash = state.periodic.filter(p => p.payment === 'cash').reduce((s, p) => s + Math.round(p.amount / p.cycleMonths), 0);
+      const monthlyCard = state.periodic.filter(p => p.payment === 'card').reduce((s, p) => s + Math.round(p.amount / p.cycleMonths), 0);
+      const monthlyBank = state.periodic.filter(p => p.payment === 'bank').reduce((s, p) => s + Math.round(p.amount / p.cycleMonths), 0);
+
+      // 依下次扣款天數排序找出最近一筆
+      const upcomingList = state.periodic.map(p => ({
+        ...p,
+        nextInfo: getNextBillingInfo(p.billingDate, p.cycleMonths)
+      })).sort((a, b) => (a.nextInfo.daysLeft ?? 9999) - (b.nextInfo.daysLeft ?? 9999));
+      const nearest = upcomingList[0];
+
+      const el = document.getElementById('tab-periodic');
+      el.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="warm-card rounded-2xl p-5">
+            <div class="text-xs font-medium text-[#6E5D53] mb-1">每月應攤提總額</div>
+            <div class="text-2xl font-bold text-[#8C5A3C] tabular-nums">${fmtNT(monthlyTotal)}</div>
+            <p class="text-[11px] text-[#6E5D53] mt-1">所有訂閱與週期花費換算月均</p>
+          </div>
+          <div class="warm-card rounded-2xl p-5">
+            <div class="text-xs font-medium text-[#6E5D53] mb-1">付款方式分流預留</div>
+            <div class="flex flex-wrap items-baseline gap-2 text-sm font-bold tabular-nums">
+              <span class="text-[#2E7D5B]">現 ${fmtShort(monthlyCash)}</span>
+              <span class="text-[#CBBBA8]">•</span>
+              <span class="text-[#4A7C9B]">卡 ${fmtShort(monthlyCard)}</span>
+              <span class="text-[#CBBBA8]">•</span>
+              <span class="text-[#8C5A3C]">扣 ${fmtShort(monthlyBank)}</span>
+            </div>
+            <p class="text-[11px] text-[#6E5D53] mt-1">切換付款方式會同步回生活罐</p>
+          </div>
+          <div class="warm-card rounded-2xl p-5">
+            <div class="text-xs font-medium text-[#6E5D53] mb-1">最近一筆扣款提醒</div>
+            ${nearest ? `
+              <div class="text-lg font-bold text-[#2C221E] truncate">${nearest.name}</div>
+              <p class="text-[11px] text-[#8C5A3C] font-medium mt-1 tabular-nums">
+                下次：${nearest.nextInfo.dateStr}（${nearest.nextInfo.daysLeft === 0 ? '就是今天' : `還有 ${nearest.nextInfo.daysLeft} 天`}）• ${fmtShort(nearest.amount)}
+              </p>
+            ` : `<div class="text-sm text-[#6E5D53]">尚無項目</div>`}
+          </div>
+        </div>
+
+        <div class="warm-card rounded-2xl p-5">
+          <h3 class="text-sm font-bold text-[#2C221E] mb-3 flex items-center gap-2">
+            <i data-lucide="plus-circle" class="w-4 h-4 text-[#8C5A3C]"></i>新增訂閱 / 週期項目
+          </h3>
+          <form onsubmit="addPeriodicItem(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 items-center">
+            <input required name="name" type="text" placeholder="項目名稱（例：Spotify）" class="warm-input rounded-lg px-3 py-2 text-xs placeholder-[#9C8B7E]" />
+            <input required name="amount" type="number" min="1" placeholder="單次扣款金額 ($)" class="warm-input rounded-lg px-3 py-2 text-xs placeholder-[#9C8B7E]" />
+            <select name="cycleMonths" class="warm-input rounded-lg px-3 py-2 text-xs">
+              <option value="1">每月 (1 月)</option>
+              <option value="2">每 2 個月 (2 月)</option>
+              <option value="3">每季 (3 月)</option>
+              <option value="6">每半年 (6 月)</option>
+              <option value="12">每年 (12 月)</option>
+            </select>
+            <input required name="billingDate" type="date" value="2026-12-15" title="訂閱或扣款日期" class="warm-input rounded-lg px-2.5 py-2 text-xs" />
+            <select name="category" class="warm-input rounded-lg px-3 py-2 text-xs">
+              <option value="fixed">歸屬：固定支出</option>
+              <option value="variable:fitness">變動：健身</option>
+              <option value="variable:supplies">變動：生活用品</option>
+              <option value="variable:transport">變動：交通</option>
+            </select>
+            <select name="payment" class="warm-input rounded-lg px-3 py-2 text-xs">
+              <option value="card">信用卡</option>
+              <option value="bank">銀行扣款</option>
+              <option value="cash">現金</option>
+            </select>
+            <button type="submit" class="bg-[#8C5A3C] hover:bg-[#73482E] text-white font-semibold text-xs rounded-lg px-4 py-2 transition">新增並同步</button>
+          </form>
+        </div>
+
+        <div class="warm-card rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[860px]">
+              <thead>
+                <tr class="border-b border-[#E5DDD0] bg-[#EFE9DF]/70 text-[11px] text-[#6E5D53]">
+                  <th class="px-4 py-3 font-medium">項目名稱</th>
+                  <th class="px-4 py-3 font-medium">週期</th>
+                  <th class="px-4 py-3 font-medium text-right">單次金額</th>
+                  <th class="px-4 py-3 font-medium text-right">每月攤提</th>
+                  <th class="px-4 py-3 font-medium text-center">付款方式</th>
+                  <th class="px-4 py-3 font-medium">訂閱 / 扣款日期</th>
+                  <th class="px-4 py-3 font-medium">自動推算下次扣款</th>
+                  <th class="px-4 py-3 font-medium text-center">操作</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#E5DDD0] text-xs sm:text-sm">
+                ${state.periodic.map((p, idx) => {
+                  const monthly = Math.round(p.amount / p.cycleMonths);
+                  const nextInfo = getNextBillingInfo(p.billingDate, p.cycleMonths);
+                  const badgeCls = nextInfo.daysLeft !== null && nextInfo.daysLeft <= 7
+                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : nextInfo.daysLeft !== null && nextInfo.daysLeft <= 21
+                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                      : 'bg-emerald-50 text-[#2E7D5B] border-emerald-200';
+                  return `
+                    <tr class="hover:bg-[#EFE9DF]/45 transition">
+                      <td class="px-4 py-3">
+                        <input type="text" value="${p.name}" onchange="updatePeriodic(${idx}, 'name', this.value)"
+                          class="bg-transparent font-medium text-[#2C221E] focus:outline-none focus:bg-[#FFFDF9] rounded px-1 -ml-1 w-44" />
+                      </td>
+                      <td class="px-4 py-3">
+                        <select onchange="updatePeriodic(${idx}, 'cycleMonths', this.value)" class="warm-input rounded px-2 py-1 text-xs">
+                          <option value="1" ${p.cycleMonths === 1 ? 'selected' : ''}>每月 (1)</option>
+                          <option value="2" ${p.cycleMonths === 2 ? 'selected' : ''}>每2月 (2)</option>
+                          <option value="3" ${p.cycleMonths === 3 ? 'selected' : ''}>每季 (3)</option>
+                          <option value="6" ${p.cycleMonths === 6 ? 'selected' : ''}>每半年 (6)</option>
+                          <option value="12" ${p.cycleMonths === 12 ? 'selected' : ''}>每年 (12)</option>
+                        </select>
+                      </td>
+                      <td class="px-4 py-3 text-right">
+                        <input type="number" value="${p.amount}" onchange="updatePeriodic(${idx}, 'amount', this.value)"
+                          class="w-20 warm-input rounded px-2 py-1 text-right tabular-nums" />
+                      </td>
+                      <td class="px-4 py-3 text-right font-bold text-[#8C5A3C] tabular-nums">${fmtShort(monthly)}</td>
+                      <td class="px-4 py-3 text-center">
+                        ${paymentToggle3HTML(
+                          p.payment,
+                          `updatePeriodic(${idx}, 'payment', 'cash')`,
+                          `updatePeriodic(${idx}, 'payment', 'card')`,
+                          `updatePeriodic(${idx}, 'payment', 'bank')`
+                        )}
+                      </td>
+                      <td class="px-4 py-3">
+                        <input type="date" value="${p.billingDate || '2026-12-15'}" onchange="updatePeriodic(${idx}, 'billingDate', this.value)"
+                          class="warm-input rounded px-2 py-1 text-xs text-[#5C4B41]" />
+                      </td>
+                      <td class="px-4 py-3">
+                        <div class="flex items-center gap-2 tabular-nums">
+                          <span class="font-semibold text-[#2C221E] text-xs">${nextInfo.dateStr}</span>
+                          ${nextInfo.daysLeft !== null ? `
+                            <span class="text-[10px] px-1.5 py-0.5 rounded border font-semibold ${badgeCls}">
+                              ${nextInfo.daysLeft === 0 ? '今天' : `${nextInfo.daysLeft} 天後`}
+                            </span>
+                          ` : ''}
+                        </div>
+                      </td>
+                      <td class="px-4 py-3 text-center">
+                        <button type="button" onclick="deletePeriodic(${idx})" class="text-[#9C8B7E] hover:text-rose-700 transition p-1">
+                          <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="warm-card rounded-2xl p-5">
+          <h3 class="text-base font-bold text-[#2C221E] mb-1">未來 6 個月真實扣款高峰 vs 平穩月攤提線</h3>
+          <p class="text-xs text-[#6E5D53] mb-4">提前攤提可避免單月（如蛋白粉每 2 月、年訂軟體）出現帳單高峰</p>
+          <div class="h-64 relative">
+            <canvas id="periodicBarChart"></canvas>
+          </div>
+        </div>
+      `;
+      renderPeriodicBarChart();
+    }
+
+    function renderPeriodicBarChart() {
+      const canvas = document.getElementById('periodicBarChart');
+      if (!canvas || typeof Chart === 'undefined') return;
+      if (periodicBarChart) periodicBarChart.destroy();
+
+      const months = ['2027-01', '2027-02', '2027-03', '2027-04', '2027-05', '2027-06'];
+      const smoothLine = state.periodic.reduce((s, p) => s + Math.round(p.amount / p.cycleMonths), 0);
+      const peakData = months.map(m => {
+        const [y, mo] = m.split('-').map(Number);
+        return state.periodic.reduce((sum, p) => {
+          const nextInfo = getNextBillingInfo(p.billingDate, p.cycleMonths);
+          const [py, pm] = (nextInfo.monthKey || '2027-01').split('-').map(Number);
+          const diff = (y - py) * 12 + (mo - pm);
+          return (diff >= 0 && diff % p.cycleMonths === 0) ? sum + Number(p.amount || 0) : sum;
+        }, 0);
+      });
+
+      periodicBarChart = new Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels: months,
+          datasets: [
+            { label: '真實單月扣款高峰', data: peakData, backgroundColor: 'rgba(74, 124, 155, 0.72)', borderColor: '#4A7C9B', borderWidth: 1, borderRadius: 6 },
+            { label: '平穩月攤提基準線', data: months.map(() => smoothLine), type: 'line', borderColor: '#8C5A3C', backgroundColor: '#8C5A3C', borderWidth: 2, borderDash: [5, 5], pointRadius: 3 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#5C4B41', font: { size: 12 } } } },
+          scales: {
+            x: { ticks: { color: '#6E5D53' }, grid: { color: 'rgba(140,90,60,0.12)' } },
+            y: { ticks: { color: '#6E5D53', callback: (v) => '$' + v.toLocaleString() }, grid: { color: 'rgba(140,90,60,0.12)' } }
+          }
+        }
+      });
+    }
+
+    function renderEnvelopes() {
+      const t = calcTotals();
+      const { weeks, wdDaily, hdDaily } = getWeeklyFoodBreakdown();
+      const foodTotalEst = weeks.reduce((s, w) => s + w.amount, 0);
+      const otherCats = getVarCategoriesList().filter(c => c.key !== 'food');
+
+      const el = document.getElementById('tab-envelopes');
+      el.innerHTML = `
+        <!-- 頂部說明列 -->
+        <div class="warm-card rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-[#CBB49B]">
+          <div>
+            <h2 class="text-base font-bold text-[#2C221E] flex items-center gap-2">
+              <i data-lucide="calculator" class="w-4 h-4 text-[#8C5A3C]"></i>本月信封放置金額自動換算（${state.foodCalculator.cycleMonth} 月週期）
+            </h2>
+            <p class="text-xs text-[#6E5D53] mt-1 tabular-nums">
+              依你在「總覽 → 伙食費試算器」的單價自動計算：<strong>平日一天 ${fmtShort(wdDaily)}</strong>、<strong>假日一天 ${fmtShort(hdDaily)}</strong>（系統純換算，無須在此記帳）
+            </p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <input type="month" value="${state.foodCalculator.cycleMonth}" onchange="updateFoodCalcMonth(this.value)"
+              class="warm-input rounded-lg px-2.5 py-1.5 text-xs" />
+            <div class="bg-[#EFE9DF] border border-[#DDD3C5] rounded-xl px-3.5 py-1.5 text-right tabular-nums">
+              <span class="text-[10px] text-[#6E5D53] block">伙食費應備總額</span>
+              <strong class="text-sm text-[#8C5A3C]">${fmtNT(foodTotalEst)}</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- 伙食費：每週信封應放金額 -->
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-bold text-[#2C221E] flex items-center gap-2">
+              <i data-lucide="utensils" class="w-4 h-4 text-[#2E7D5B]"></i>伙食費：每週信封應放現金
+            </h3>
+            <span class="text-xs text-[#6E5D53] tabular-nums">共拆為 ${weeks.length} 週（自 5 日起算）</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+            ${weeks.map(w => `
+              <div class="warm-card rounded-2xl p-4 flex flex-col justify-between space-y-3">
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="text-sm font-bold text-[#2C221E]">${w.label}</span>
+                    <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-[#2E7D5B] border border-emerald-200 font-semibold">${w.daysInWeek} 天</span>
+                  </div>
+                  <div class="text-[11px] text-[#6E5D53]">${w.range}</div>
+                </div>
+
+                <div class="warm-inset rounded-xl p-3 text-center">
+                  <span class="text-[10px] text-[#6E5D53] block">本週信封應放</span>
+                  <div class="text-2xl font-bold text-[#2E7D5B] tabular-nums mt-0.5">${fmtShort(w.amount)}</div>
+                </div>
+
+                <div class="space-y-1 text-[11px] text-[#6E5D53] tabular-nums pt-1 border-t border-[#E5DDD0]">
+                  <div class="flex justify-between">
+                    <span>平日 ${w.weekdays} 天 × ${fmtShort(wdDaily)}</span>
+                    <span class="font-medium text-[#2C221E]">${fmtShort(w.weekdays * wdDaily)}</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span>假日 ${w.holidays} 天 × ${fmtShort(hdDaily)}</span>
+                    <span class="font-medium text-[#4A7C9B]">${fmtShort(w.holidays * hdDaily)}</span>
+                  </div>
+                  ${w.holidayNames.length > 0 ? `<div class="text-[10px] text-[#8C5A3C] pt-1">含：${w.holidayNames.join('、')}</div>` : ''}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- 其餘獨立月度信封應放金額 -->
+        <div class="space-y-3 pt-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-[#2C221E] flex items-center gap-2">
+              <i data-lucide="folder" class="w-4 h-4 text-[#8C5A3C]"></i>其餘獨立月度信封應放金額
+            </h3>
+            <span class="text-xs text-[#6E5D53]">自動抓取生活罐中項目合計（不拆週）</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            ${otherCats.map(cat => {
+              const items = state.variableCategories[cat.key]?.items || [];
+              const total = t.varCategoryTotals[cat.key] || 0;
+              const cashSum = items.filter(x => x.payment === 'cash').reduce((s, x) => s + Number(x.amount || 0), 0);
+              const cardSum = items.filter(x => x.payment === 'card').reduce((s, x) => s + Number(x.amount || 0), 0);
+              return `
+                <div class="warm-card rounded-2xl p-4 space-y-3">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold px-2.5 py-0.5 rounded-md border ${cat.badge}">${cat.label}</span>
+                    <span class="text-[11px] text-[#6E5D53] tabular-nums">${items.length} 項</span>
+                  </div>
+                  <div class="warm-inset rounded-xl p-3 text-center">
+                    <span class="text-[10px] text-[#6E5D53] block">本月信封應放</span>
+                    <div class="text-xl font-bold text-[#8C5A3C] tabular-nums">${fmtNT(total)}</div>
+                  </div>
+                  <div class="text-[11px] text-[#6E5D53] tabular-nums flex justify-between">
+                    <span class="text-[#2E7D5B]">現金 ${fmtShort(cashSum)}</span>
+                    <span class="text-[#4A7C9B]">信用卡 ${fmtShort(cardSum)}</span>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDreams() {
+      const totalTarget = state.dreams.reduce((s, d) => s + Number(d.target || 0), 0);
+      const totalSaved = state.dreams.reduce((s, d) => s + Number(d.saved || 0), 0);
+      const totalMonthly = state.dreams.reduce((s, d) => s + Number(d.monthlyPlan || 0), 0);
+      const overallPct = totalTarget > 0 ? Math.min(100, (totalSaved / totalTarget) * 100) : 0;
+
+      const el = document.getElementById('tab-dreams');
+      el.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="warm-card rounded-2xl p-5">
+            <div class="text-xs font-medium text-[#6E5D53] mb-1">夢想總目標金額</div>
+            <div class="text-2xl font-bold text-[#2C221E] tabular-nums">${fmtNT(totalTarget)}</div>
+            <p class="text-[11px] text-[#6E5D53] mt-1">目前共 ${state.dreams.length} 項夢想計畫</p>
+          </div>
+          <div class="warm-card rounded-2xl p-5">
+            <div class="text-xs font-medium text-[#6E5D53] mb-1">已累積存下</div>
+            <div class="text-2xl font-bold text-[#2E7D5B] tabular-nums">${fmtNT(totalSaved)}</div>
+            <div class="w-full bg-[#EFE9DF] rounded-full h-1.5 mt-2 overflow-hidden">
+              <div class="bg-[#2E7D5B] h-1.5 rounded-full" style="width:${overallPct}%"></div>
+            </div>
+          </div>
+          <div class="warm-card rounded-2xl p-5">
+            <div class="text-xs font-medium text-[#6E5D53] mb-1">預計每月總投入</div>
+            <div class="text-2xl font-bold text-[#8C5A3C] tabular-nums">${fmtNT(totalMonthly)}</div>
+            <p class="text-[11px] text-[#6E5D53] mt-1">可依預算彈性調整各目標進度</p>
+          </div>
+        </div>
+
+        <!-- 罐子歸屬建議小卡 -->
+        <div class="warm-card rounded-2xl p-4 sm:p-5 border-[#D5C4B2] space-y-2">
+          <h3 class="text-sm font-bold text-[#8C5A3C] flex items-center gap-2">
+            <i data-lucide="compass" class="w-4 h-4"></i>不確定夢想該放哪個罐子？六罐子歸屬建議：
+          </h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-[#6E5D53] leading-relaxed">
+            <div class="warm-inset rounded-xl p-3">
+              <strong class="text-[#2E7D5B] block mb-0.5">長期儲蓄罐</strong>
+              金額大、超過半年才買得到的目標（例如：出國旅遊、換手機、買車基金）。
+            </div>
+            <div class="warm-inset rounded-xl p-3">
+              <strong class="text-[#4A7C9B] block mb-0.5">玩樂罐</strong>
+              純粹犒賞與娛樂性質的願望（例如：演唱會、遊戲機、短途小旅行、耳機）。
+            </div>
+            <div class="warm-inset rounded-xl p-3">
+              <strong class="text-[#C07A2B] block mb-0.5">教育罐</strong>
+              能提升工作或生活效率的裝備（例如：筆電、課程、專業書籍）。
+            </div>
+          </div>
+        </div>
+
+        <!-- 新增夢想表單 -->
+        <div class="warm-card rounded-2xl p-5">
+          <h3 class="text-sm font-bold text-[#2C221E] mb-3 flex items-center gap-2">
+            <i data-lucide="plus-circle" class="w-4 h-4 text-[#8C5A3C]"></i>新增夢想存錢計畫
+          </h3>
+          <form onsubmit="addDream(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-center">
+            <input required name="name" type="text" placeholder="夢想名稱（例：日本旅遊）" class="warm-input rounded-lg px-3 py-2 text-xs placeholder-[#9C8B7E]" />
+            <input required name="target" type="number" min="1" placeholder="目標金額 ($)" class="warm-input rounded-lg px-3 py-2 text-xs placeholder-[#9C8B7E]" />
+            <input name="saved" type="number" min="0" value="0" placeholder="目前已存 ($)" class="warm-input rounded-lg px-3 py-2 text-xs placeholder-[#9C8B7E]" />
+            <input name="monthlyPlan" type="number" min="0" value="1000" placeholder="預計月存 ($)" class="warm-input rounded-lg px-3 py-2 text-xs placeholder-[#9C8B7E]" />
+            <select name="jarKey" class="warm-input rounded-lg px-2.5 py-2 text-xs">
+              ${DREAM_JAR_OPTIONS.map(o => `<option value="${o.key}">${o.label}</option>`).join('')}
+            </select>
+            <button type="submit" class="bg-[#8C5A3C] hover:bg-[#73482E] text-white font-semibold text-xs rounded-lg px-4 py-2 transition">+ 新增夢想</button>
+          </form>
+        </div>
+
+        <!-- 夢想清單卡片 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${state.dreams.map(d => {
+            const pct = d.target > 0 ? Math.min(100, (d.saved / d.target) * 100) : 0;
+            const remain = Math.max(0, d.target - d.saved);
+            const monthsLeft = d.monthlyPlan > 0 ? Math.ceil(remain / d.monthlyPlan) : null;
+            return `
+              <div class="warm-card rounded-2xl p-5 space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex-1 min-w-0">
+                    <input type="text" value="${d.name}" onchange="updateDream('${d.id}', 'name', this.value)"
+                      class="bg-transparent text-base font-bold text-[#2C221E] focus:outline-none focus:bg-[#EFE9DF] rounded px-1 -ml-1 w-full" />
+                    <input type="text" value="${d.note || ''}" placeholder="備註或購買動機..." onchange="updateDream('${d.id}', 'note', this.value)"
+                      class="bg-transparent text-[11px] text-[#6E5D53] focus:outline-none focus:bg-[#EFE9DF] rounded px-1 -ml-1 w-full mt-0.5" />
+                  </div>
+                  <button type="button" onclick="deleteDream('${d.id}')" class="text-[#9C8B7E] hover:text-rose-700 p-1 transition">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+
+                <div class="flex items-center justify-between gap-2 text-xs">
+                  <span class="text-[#6E5D53]">歸屬罐子</span>
+                  <select onchange="updateDream('${d.id}', 'jarKey', this.value)" class="warm-input rounded-lg px-2 py-1 text-xs font-medium">
+                    ${DREAM_JAR_OPTIONS.map(o => `<option value="${o.key}" ${d.jarKey === o.key ? 'selected' : ''}>${o.label}</option>`).join('')}
+                  </select>
+                </div>
+
+                <div>
+                  <div class="flex justify-between text-xs mb-1 tabular-nums">
+                    <span class="text-[#6E5D53]">進度 <strong class="text-[#2E7D5B]">${pct.toFixed(1)}%</strong></span>
+                    <span class="text-[#6E5D53]">${monthsLeft !== null ? (remain === 0 ? '已達標！' : `預計 ${monthsLeft} 個月達成`) : '尚未設定月存'}</span>
+                  </div>
+                  <div class="w-full bg-[#EFE9DF] rounded-full h-2 overflow-hidden">
+                    <div class="h-2 rounded-full bg-[#2E7D5B] transition-all" style="width:${pct}%"></div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 text-[11px] tabular-nums pt-1">
+                  <label class="text-[#6E5D53]">已存金額
+                    <input type="number" min="0" value="${d.saved}" onchange="updateDream('${d.id}', 'saved', this.value)"
+                      class="mt-0.5 w-full warm-input rounded-lg px-2 py-1 text-xs font-semibold text-right text-[#2E7D5B]" />
+                  </label>
+                  <label class="text-[#6E5D53]">目標金額
+                    <input type="number" min="1" value="${d.target}" onchange="updateDream('${d.id}', 'target', this.value)"
+                      class="mt-0.5 w-full warm-input rounded-lg px-2 py-1 text-xs font-semibold text-right" />
+                  </label>
+                  <label class="text-[#6E5D53]">預計月存
+                    <input type="number" min="0" value="${d.monthlyPlan}" onchange="updateDream('${d.id}', 'monthlyPlan', this.value)"
+                      class="mt-0.5 w-full warm-input rounded-lg px-2 py-1 text-xs font-semibold text-right text-[#8C5A3C]" />
+                  </label>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderHistory() {
+      const allList = state.history || [];
+      const list = selectedHistoryMonth === 'all'
+        ? allList
+        : allList.filter(h => h.month === selectedHistoryMonth);
+      const el = document.getElementById('tab-history');
+
+      if (allList.length === 0) {
+        el.innerHTML = `
+          <div class="warm-card rounded-2xl p-10 text-center space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-[#EFE9DF] text-[#8C5A3C] flex items-center justify-center mx-auto">
+              <i data-lucide="archive" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-base font-bold text-[#2C221E]">尚無月度歷史紀錄</h3>
+            <p class="text-xs text-[#6E5D53] max-w-md mx-auto leading-relaxed">
+              每個月在「總覽與六罐子」填入各罐的本月總花費後，點擊<strong>「結算至下個月」</strong>，系統就會自動把當月收入、各罐撥入、花費與結餘封存到這裡，方便長期回顧與未來串接雲端資料庫。
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      const avgIncome = Math.round(allList.reduce((s, h) => s + Number(h.income || 0), 0) / allList.length);
+      const avgSpent = Math.round(allList.reduce((s, h) => s + Number(h.totalSpent || 0), 0) / allList.length);
+      const latestEnd = allList[0]?.totalEndBalance || 0;
+
+      el.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 warm-card rounded-2xl px-4 py-3">
+          <div class="text-xs font-semibold text-[#5C4B41] flex items-center gap-2">
+            <i data-lucide="calendar-range" class="w-4 h-4 text-[#8C5A3C]"></i>
+            <span>目前檢視：${selectedHistoryMonth === 'all' ? `全部月份（共 ${allList.length} 筆）` : `${selectedHistoryMonth} 結算快照`}</span>
+          </div>
+          ${selectedHistoryMonth !== 'all' ? `
+            <button type="button" onclick="openHistoryMonth('all')" class="text-xs px-2.5 py-1 rounded-lg bg-[#EFE9DF] hover:bg-[#E2D8C8] text-[#8C5A3C] font-medium transition">
+              顯示全部月份
+            </button>
+          ` : ''}
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="warm-card rounded-2xl p-5">
+            <div class="text-xs font-medium text-[#6E5D53] mb-1">已封存月份數</div>
+            <div class="text-2xl font-bold text-[#2C221E] tabular-nums">${allList.length} 個月</div>
+            <p class="text-[11px] text-[#6E5D53] mt-1">每次結算自動新增一筆快照</p>
+          </div>
+          <div class="warm-card rounded-2xl p-5">
+            <div class="text-xs font-medium text-[#6E5D53] mb-1">平均月收入 / 月花費</div>
+            <div class="text-lg font-bold text-[#2C221E] tabular-nums">
+              <span class="text-[#2E7D5B]">${fmtShort(avgIncome)}</span>
+              <span class="text-[#CBBBA8] mx-1">/</span>
+              <span class="text-rose-700">${fmtShort(avgSpent)}</span>
+            </div>
+            <p class="text-[11px] text-[#6E5D53] mt-1">依所有已結算月份計算</p>
+          </div>
+          <div class="warm-card rounded-2xl p-5">
+            <div class="text-xs font-medium text-[#6E5D53] mb-1">最近結算總結餘（六罐合計）</div>
+            <div class="text-2xl font-bold text-[#8C5A3C] tabular-nums">${fmtNT(latestEnd)}</div>
+            <p class="text-[11px] text-[#6E5D53] mt-1">最近結算月份：${allList[0].month}</p>
+          </div>
+        </div>
+
+        <div class="warm-card rounded-2xl p-5">
+          <h3 class="text-base font-bold text-[#2C221E] mb-1">月度收支與累積總結餘趨勢</h3>
+          <p class="text-xs text-[#6E5D53] mb-4">觀察每月總收入、總花費與六罐總結餘的變化</p>
+          <div class="h-64 relative">
+            <canvas id="historyTrendChart"></canvas>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          ${list.map(h => `
+            <div class="warm-card rounded-2xl p-4 sm:p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E5DDD0]">
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-lg bg-[#8C5A3C] text-white text-xs font-bold tabular-nums">${h.month}</span>
+                  <span class="text-[11px] text-[#6E5D53]">結算日：${h.settledAt}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-3 text-xs tabular-nums">
+                  <span class="text-[#6E5D53]">收入 <strong class="text-[#2E7D5B]">${fmtShort(h.income)}</strong></span>
+                  <span class="text-[#6E5D53]">總花費 <strong class="text-rose-700">${fmtShort(h.totalSpent)}</strong></span>
+                  <span class="text-[#6E5D53]">六罐總結餘 <strong class="text-[#8C5A3C]">${fmtShort(h.totalEndBalance)}</strong></span>
+                  <button type="button" onclick="openConfirmModal('刪除歷史紀錄', '確定要刪除 ${h.month} 的結算紀錄嗎？此操作不會影響目前月份的餘額。', () => deleteHistoryRecord('${h.id}'))"
+                    class="text-[#9C8B7E] hover:text-rose-700 p-1 transition" title="刪除">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-[11px] tabular-nums">
+                ${(h.jars || []).map(j => `
+                  <div class="warm-inset rounded-xl p-2.5 space-y-1">
+                    <div class="font-bold text-[#2C221E] truncate">${j.name}</div>
+                    <div class="flex justify-between text-[#6E5D53]"><span>撥入</span><span class="text-[#2C221E]">${fmtShort(j.allocated)}</span></div>
+                    <div class="flex justify-between text-[#6E5D53]"><span>花費</span><span class="text-rose-700">${fmtShort(j.spent)}</span></div>
+                    <div class="flex justify-between pt-1 border-t border-[#E5DDD0] font-semibold">
+                      <span class="text-[#6E5D53]">結餘</span>
+                      <span class="${j.endBalance < 0 ? 'text-rose-700' : 'text-[#2E7D5B]'}">${fmtShort(j.endBalance)}</span>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+
+              <input type="text" value="${h.note || ''}" placeholder="點此補寫當月備註（例：買蛋白粉、領年終）..."
+                onchange="updateHistoryNote('${h.id}', this.value)"
+                class="w-full warm-input rounded-lg px-3 py-1.5 text-xs placeholder-[#9C8B7E]" />
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      renderHistoryTrendChart();
+    }
+
+    function renderHistoryTrendChart() {
+      const canvas = document.getElementById('historyTrendChart');
+      const list = [...(state.history || [])].reverse();
+      if (!canvas || typeof Chart === 'undefined' || list.length === 0) return;
+      if (historyTrendChart) historyTrendChart.destroy();
+
+      historyTrendChart = new Chart(canvas, {
+        type: 'line',
+        data: {
+          labels: list.map(h => h.month),
+          datasets: [
+            { label: '總收入', data: list.map(h => h.income), borderColor: '#2E7D5B', backgroundColor: 'rgba(46,125,91,0.1)', borderWidth: 2, tension: 0.25 },
+            { label: '總花費', data: list.map(h => h.totalSpent), borderColor: '#B91C1C', backgroundColor: 'rgba(185,28,28,0.08)', borderWidth: 2, tension: 0.25 },
+            { label: '六罐總結餘', data: list.map(h => h.totalEndBalance), borderColor: '#8C5A3C', backgroundColor: 'rgba(140,90,60,0.12)', borderWidth: 2.5, tension: 0.25, fill: true }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#5C4B41', font: { size: 12 } } } },
+          scales: {
+            x: { ticks: { color: '#6E5D53' }, grid: { color: 'rgba(140,90,60,0.12)' } },
+            y: { ticks: { color: '#6E5D53', callback: (v) => '$' + v.toLocaleString() }, grid: { color: 'rgba(140,90,60,0.12)' } }
+          }
+        }
+      });
+    }
+
+    function renderAll() {
+      renderOverview();
+      renderPeriodic();
+      renderEnvelopes();
+      renderDreams();
+      renderHistory();
+      switchTab(currentTab);
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function initApp() {
+      loadState();
+      renderAll();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initApp();
+    });
+  </script>
+</body>
+</html>
