@@ -648,6 +648,7 @@
           state.periodic = (state.periodic || def.periodic).map(p => ({
             billingDate: p.billingDate || (p.nextMonth ? `${p.nextMonth}-01` : '2026-12-15'),
             enabled: p.enabled !== false,
+            savedAmount: Number(p.savedAmount || 0),
             ...p
           }));
           return;
@@ -924,12 +925,34 @@
           holidays,
           holidayNames,
           daysInWeek,
+          baseAmount: amount,
+          extraAmount: 0,
           amount
         });
         weekIdx++;
       }
 
-      return { weeks, wdDaily, hdDaily };
+      // 將伙食費中「非早/午/晚餐」的額外小項目（例：宵夜、飲料）依天數比例攤入各週
+      const foodItems = state.variableCategories?.food?.items || [];
+      const extraFoodItems = foodItems.filter(x => {
+        const n = (x.name || '').trim();
+        return !n.includes('早餐') && !n.includes('午餐') && !n.includes('晚餐');
+      });
+      const extraFoodTotal = extraFoodItems.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const totalDays = weeks.reduce((s, w) => s + w.daysInWeek, 0) || 1;
+      if (extraFoodTotal > 0 && weeks.length > 0) {
+        let allocatedExtra = 0;
+        weeks.forEach((w, idx) => {
+          const share = (idx === weeks.length - 1)
+            ? (extraFoodTotal - allocatedExtra)
+            : Math.round(extraFoodTotal * (w.daysInWeek / totalDays));
+          allocatedExtra += share;
+          w.extraAmount = share;
+          w.amount = w.baseAmount + share;
+        });
+      }
+
+      return { weeks, wdDaily, hdDaily, extraFoodTotal, extraFoodItems };
     }
 
     function toggleDrawer() {
@@ -1594,7 +1617,7 @@
     function updatePeriodic(idx, field, val) {
       const p = state.periodic[idx];
       if (!p) return;
-      p[field] = (field === 'amount' || field === 'cycleMonths') ? Math.max(field === 'cycleMonths' ? 1 : 0, Number(val) || 0) : val;
+      p[field] = (field === 'amount' || field === 'cycleMonths' || field === 'savedAmount') ? Math.max(field === 'cycleMonths' ? 1 : 0, Number(val) || 0) : val;
       const monthly = Math.round(p.amount / p.cycleMonths);
 
       const f = state.fixedExpenses.find(x => x.periodicId === p.id);
@@ -2271,6 +2294,11 @@
       const monthlyCard = activeList.filter(p => p.payment === 'card').reduce((s, p) => s + Math.round(p.amount / p.cycleMonths), 0);
       const monthlyBank = activeList.filter(p => p.payment === 'bank').reduce((s, p) => s + Math.round(p.amount / p.cycleMonths), 0);
 
+      const nonMonthlyActive = activeList.filter(p => Number(p.cycleMonths) > 1);
+      const nonMonthlyTarget = nonMonthlyActive.reduce((s, p) => s + Number(p.amount || 0), 0);
+      const nonMonthlySaved = nonMonthlyActive.reduce((s, p) => s + Number(p.savedAmount || 0), 0);
+      const nonMonthlyRemain = Math.max(0, nonMonthlyTarget - nonMonthlySaved);
+
       const upcomingList = activeList.map(p => ({
         ...p,
         nextInfo: getNextBillingInfo(p.billingDate, p.cycleMonths)
@@ -2279,11 +2307,16 @@
 
       const el = document.getElementById('tab-periodic');
       el.innerHTML = `
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div class="warm-card rounded-2xl p-5">
             <div class="text-xs font-medium text-[#6E5D53] mb-1">每月應攤提總額</div>
             <div class="text-2xl font-bold text-[#8C5A3C] tabular-nums">${fmtNT(monthlyTotal)}</div>
-            <p class="text-[11px] text-[#6E5D53] mt-1">所有訂閱與週期花費換算月均</p>
+            <p class="text-[11px] text-[#6E5D53] mt-1">所有啟用中項目換算月均</p>
+          </div>
+          <div class="warm-card rounded-2xl p-5">
+            <div class="text-xs font-medium text-[#6E5D53] mb-1">非月繳預存進度</div>
+            <div class="text-xl font-bold text-[#2E7D5B] tabular-nums">${fmtNT(nonMonthlySaved)}</div>
+            <p class="text-[11px] text-[#6E5D53] mt-1 tabular-nums">目標 ${fmtShort(nonMonthlyTarget)} • <strong class="${nonMonthlyRemain > 0 ? 'text-rose-700' : 'text-[#2E7D5B]'}">${nonMonthlyRemain > 0 ? `還差 ${fmtShort(nonMonthlyRemain)}` : '已全部存滿'}</strong></p>
           </div>
           <div class="warm-card rounded-2xl p-5">
             <div class="text-xs font-medium text-[#6E5D53] mb-1">付款方式分流預留</div>
@@ -2341,6 +2374,7 @@
                   <th class="px-4 py-3 font-medium">週期</th>
                   <th class="px-4 py-3 font-medium text-right">單次金額</th>
                   <th class="px-4 py-3 font-medium text-right">每月攤提</th>
+                  <th class="px-4 py-3 font-medium text-right">目前已存 / 還差多少</th>
                   <th class="px-4 py-3 font-medium text-center">付款方式</th>
                   <th class="px-4 py-3 font-medium">訂閱 / 扣款日期</th>
                   <th class="px-4 py-3 font-medium">自動推算下次扣款</th>
@@ -2383,27 +2417,23 @@
                           class="w-20 warm-input rounded px-2 py-1 text-right tabular-nums" />
                       </td>
                       <td class="px-4 py-3 text-right font-bold text-[#8C5A3C] tabular-nums">${fmtShort(monthly)}</td>
-                      <td class="px-4 py-3 text-center">
-                        ${paymentToggle3HTML(
-                          p.payment,
-                          `updatePeriodic(${idx}, 'payment', 'cash')`,
-                          `updatePeriodic(${idx}, 'payment', 'card')`,
-                          `updatePeriodic(${idx}, 'payment', 'bank')`
-                        )}
-                      </td>
-                      <td class="px-4 py-3">
-                        <input type="date" value="${p.billingDate || '2026-12-15'}" onchange="updatePeriodic(${idx}, 'billingDate', this.value)"
-                          class="warm-input rounded px-2 py-1 text-xs text-[#5C4B41]" />
-                      </td>
-                      <td class="px-4 py-3">
-                        <div class="flex items-center gap-2 tabular-nums">
-                          <span class="font-semibold text-[#2C221E] text-xs">${nextInfo.dateStr}</span>
-                          ${nextInfo.daysLeft !== null ? `
-                            <span class="text-[10px] px-1.5 py-0.5 rounded border font-semibold ${badgeCls}">
-                              ${nextInfo.daysLeft === 0 ? '今天' : `${nextInfo.daysLeft} 天後`}
-                            </span>
-                          ` : ''}
-                        </div>
+                      <td class="px-4 py-3 text-right tabular-nums">
+                        ${Number(p.cycleMonths) > 1 ? (() => {
+                          const saved = Number(p.savedAmount || 0);
+                          const remain = Math.max(0, Number(p.amount || 0) - saved);
+                          return `
+                            <div class="flex flex-col items-end gap-0.5">
+                              <div class="flex items-center gap-1">
+                                <span class="text-[10px] text-[#6E5D53]">存</span>
+                                <input type="number" min="0" value="${saved}" onchange="updatePeriodic(${idx}, 'savedAmount', this.value)"
+                                  class="w-16 warm-input rounded px-1.5 py-0.5 text-xs font-semibold text-right text-[#2E7D5B]" />
+                              </div>
+                              <span class="text-[10px] font-semibold ${remain === 0 ? 'text-[#2E7D5B]' : 'text-rose-700'}">
+                                ${remain === 0 ? '已存滿' : `還差 ${fmtShort(remain)}`}
+                              </span>
+                            </div>
+                          `;
+                        })() : `<span class="text-[11px] text-[#9C8B7E]">月繳不需預存</span>`}
                       </td>
                       <td class="px-4 py-3 text-center">
                         <button type="button" onclick="deletePeriodic(${idx})" class="text-[#9C8B7E] hover:text-rose-700 transition p-1">
@@ -2469,7 +2499,7 @@
 
     function renderEnvelopes() {
       const t = calcTotals();
-      const { weeks, wdDaily, hdDaily } = getWeeklyFoodBreakdown();
+      const { weeks, wdDaily, hdDaily, extraFoodTotal, extraFoodItems } = getWeeklyFoodBreakdown();
       const foodTotalEst = weeks.reduce((s, w) => s + w.amount, 0);
       const otherCats = getVarCategoriesList().filter(c => c.key !== 'food');
 
@@ -2481,7 +2511,8 @@
               <i data-lucide="calculator" class="w-4 h-4 text-[#8C5A3C]"></i>本月信封放置金額自動換算（${state.foodCalculator.cycleMonth} 月週期）
             </h2>
             <p class="text-xs text-[#6E5D53] mt-1 tabular-nums">
-              依你在「總覽 → 伙食費試算器」的單價自動計算：<strong>平日一天 ${fmtShort(wdDaily)}</strong>、<strong>假日一天 ${fmtShort(hdDaily)}</strong>（系統純換算，無須在此記帳）
+              依你在「總覽 → 伙食費試算器」的單價自動計算：<strong>平日一天 ${fmtShort(wdDaily)}</strong>、<strong>假日一天 ${fmtShort(hdDaily)}</strong>
+              ${extraFoodTotal > 0 ? `<br/>已自動納入其他伙食小項目（${extraFoodItems.map(x => `${x.name} ${fmtShort(x.amount)}`).join('、')}）共 <strong class="text-[#8C5A3C]">${fmtShort(extraFoodTotal)}</strong>，依天數比例分攤至各週。` : '（系統純換算，無須在此記帳）'}
             </p>
           </div>
           <div class="flex items-center gap-2 shrink-0">
@@ -2527,6 +2558,12 @@
                     <span>假日 ${w.holidays} 天 × ${fmtShort(hdDaily)}</span>
                     <span class="font-medium text-[#4A7C9B]">${fmtShort(w.holidays * hdDaily)}</span>
                   </div>
+                  ${w.extraAmount > 0 ? `
+                    <div class="flex justify-between text-[#8C5A3C]">
+                      <span>其他伙食（依天數分攤）</span>
+                      <span class="font-semibold">+${fmtShort(w.extraAmount)}</span>
+                    </div>
+                  ` : ''}
                   ${w.holidayNames.length > 0 ? `<div class="text-[10px] text-[#8C5A3C] pt-1">含：${w.holidayNames.join('、')}</div>` : ''}
                 </div>
               </div>
